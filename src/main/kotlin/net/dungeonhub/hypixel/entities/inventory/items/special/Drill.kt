@@ -2,7 +2,6 @@ package net.dungeonhub.hypixel.entities.inventory.items.special
 
 import me.nullicorn.nedit.type.NBTCompound
 import net.dungeonhub.hypixel.entities.inventory.items.PowderCoatableItem
-import net.dungeonhub.hypixel.entities.inventory.items.id.DrillPartId
 import net.dungeonhub.hypixel.entities.inventory.items.id.KnownSkyblockItemId
 import net.dungeonhub.hypixel.entities.inventory.items.id.SkyblockItemId
 
