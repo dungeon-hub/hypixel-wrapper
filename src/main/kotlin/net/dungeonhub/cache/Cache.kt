@@ -25,8 +25,8 @@ interface Cache<T, K> {
 }
 
 /**
- * Retrieves the cached element nearest to [instant], accepting only elements whose timestamp
- * lies within `[instant - tolerance, instant + tolerance]` (both bounds inclusive).
+ * Retrieves the latest cached element within the inclusive tolerance window
+ * `[instant - tolerance, instant + tolerance]` around [instant].
  *
  * When the cache retains history ([HistoricalCache]), the latest element within the window is
  * queried through [HistoricalCache.retrieveElementAt]. With a purely in-memory cache, only the
