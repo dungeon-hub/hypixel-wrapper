@@ -43,13 +43,7 @@ class TestRestApiClientResilience {
     }
 
     @Test
-    fun testFetchSkyblockProfilesReturnsNullOnIOException() {
-        mockHttpClientThrows(IOException("simulated timeout"))
-        assertNull(RestApiClient.fetchSkyblockProfiles(testUuid))
-    }
-
-    @Test
-    fun testGetSkyblockProfilesReturnsEmptyOnIOException() {
+    fun testGetSkyblockProfilesReturnsNullOnIOException() {
         mockHttpClientThrows(IOException("simulated timeout"))
         val result = RestApiClient.getSkyblockProfiles(testUuid).valueOrNull
         assertNull(result)
@@ -94,9 +88,9 @@ class TestRestApiClientResilience {
     }
 
     @Test
-    fun testFetchSkyblockProfilesReturnsNullOn522() {
+    fun testGetSkyblockProfilesReturnsNullOn522() {
         mockHttpClientReturns("Bad Gateway".toMockResponse(code = 522, contentType = "text/plain"))
-        assertNull(RestApiClient.fetchSkyblockProfiles(testUuid))
+        assertNull(RestApiClient.getSkyblockProfiles(testUuid).valueOrNull)
     }
 
     @Test

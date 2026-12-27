@@ -24,9 +24,12 @@ dependencies {
     //Functionality
     api("net.hypixel:hypixel-api-core:4.4")
     api("me.nullicorn:Nedit:2.2.0")
+    api("com.google.code.gson:gson:2.14.0")
 
     //HTTP Client
-    implementation("com.squareup.okhttp3:okhttp:5.4.0")
+    implementation("io.ktor:ktor-client-content-negotiation:3.3.3")
+    implementation("io.ktor:ktor-client-core:3.3.3")
+    implementation("io.ktor:ktor-client-java:3.3.3")
 
     //Logging
     implementation("org.slf4j:slf4j-api:2.0.20")
@@ -38,7 +41,8 @@ dependencies {
     //Testing
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation(kotlin("test"))
-    testImplementation("com.squareup.okhttp3:mockwebserver:5.4.0")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+    testImplementation("io.ktor:ktor-client-mock:3.3.3")
     testImplementation("org.mockito.kotlin:mockito-kotlin:6.4.0")
     testImplementation("io.mockk:mockk:1.14.11")
 }

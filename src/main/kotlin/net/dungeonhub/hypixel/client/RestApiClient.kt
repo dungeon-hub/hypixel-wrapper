@@ -1,8 +1,8 @@
 package net.dungeonhub.hypixel.client
 
-import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonSyntaxException
+import io.ktor.http.URLBuilder
 import net.dungeonhub.hypixel.client.resources.ResourceApiClient
 import net.dungeonhub.hypixel.client.responses.ApiResponse
 import net.dungeonhub.hypixel.client.responses.DataOrigin
@@ -22,8 +22,9 @@ import net.dungeonhub.hypixel.entities.skyblock.toSkyblockProfile
 import net.dungeonhub.hypixel.entities.status.PlayerSession
 import net.dungeonhub.hypixel.entities.status.toPlayerSession
 import net.dungeonhub.provider.GsonProvider
+import net.dungeonhub.provider.getAsJsonArrayOrNull
 import net.dungeonhub.provider.getAsJsonObjectOrNull
-import okhttp3.HttpUrl.Companion.toHttpUrl
+import net.dungeonhub.provider.getAsJsonPrimitiveOrNull
 import org.slf4j.LoggerFactory
 import java.util.*
 import java.util.concurrent.CompletionException
@@ -33,67 +34,66 @@ object RestApiClient : ApiClient, ResourceApiClient {
 
     private val logger = LoggerFactory.getLogger(RestApiClient::class.java)
 
+    private fun buildUrl(path: String, vararg queryParameters: Pair<String, String>): String {
+        return URLBuilder(API_PREFIX + path).apply {
+            queryParameters.forEach { (name, value) ->
+                parameters.append(name, value)
+            }
+        }.build().toString()
+    }
+
     override fun getPlayerData(uuid: UUID): ApiResponse<HypixelPlayer> {
-        return try {
-            val player = HypixelConnection.hypixelApi.getPlayerByUuid(uuid).join().player
-            if (player?.uuid == null) Unavailable() else Successful(player.raw.toHypixelPlayer(), DataOrigin.RestApi)
-        } catch (exception: CompletionException) {
-            logger.warn("Failed to fetch player data for {}", uuid, exception)
-            return Unavailable(exception)
+        val url = buildUrl("player", "uuid" to uuid.toString())
+        return makeAuthenticatedRequest(url) { json ->
+            json.getAsJsonObjectOrNull("player")?.takeIf { player ->
+                player.getAsJsonPrimitiveOrNull("uuid") != null
+            }?.toHypixelPlayer()
         }
     }
 
     override fun getSession(uuid: UUID): ApiResponse<PlayerSession> {
-        val url = (API_PREFIX + "status").toHttpUrl().newBuilder().addQueryParameter("uuid", uuid.toString()).build()
-        return makeAuthenticatedRequest(url.toString()) { json ->
+        val url = buildUrl("status", "uuid" to uuid.toString())
+        return makeAuthenticatedRequest(url) { json ->
             json.getAsJsonObjectOrNull("session")?.toPlayerSession(uuid)
-        }?.let { Successful(it, DataOrigin.RestApi) } ?: Unavailable()
+        }
     }
 
     override fun getSkyblockProfiles(uuid: UUID): ApiResponse<SkyblockProfiles> {
-        return fetchSkyblockProfiles(uuid)?.asList()?.map {
-            it.toSkyblockProfile()
-        }?.let { profiles ->
-            SkyblockProfiles(uuid, profiles)
-        }?.let { Successful(it, DataOrigin.RestApi) } ?: Unavailable()
-    }
-
-    fun fetchSkyblockProfiles(uuid: UUID): JsonArray? {
-        return try {
-            HypixelConnection.hypixelApi.getSkyBlockProfiles(uuid).join().profiles
-        } catch (e: CompletionException) {
-            logger.warn("Failed to fetch SkyBlock profiles for {}: {}", uuid, e.cause?.message ?: e.message)
-            null
+        val url = buildUrl("skyblock/profiles", "uuid" to uuid.toString())
+        return makeAuthenticatedRequest(url) { json ->
+            json.getAsJsonArrayOrNull("profiles")?.map {
+                it.toSkyblockProfile()
+            }?.let { profiles ->
+                SkyblockProfiles(uuid, profiles)
+            }
         }
     }
 
     override fun getGuild(name: String): ApiResponse<Guild> {
-        val url = (API_PREFIX + "guild").toHttpUrl().newBuilder().addQueryParameter("name", name).build()
-        return makeAuthenticatedRequest(url.toString()) { json ->
+        val url = buildUrl("guild", "name" to name)
+        return makeAuthenticatedRequest(url) { json ->
             json.getAsJsonObjectOrNull("guild")?.toGuild()
-        }?.let { Successful(it, DataOrigin.RestApi) } ?: Unavailable()
+        }
     }
 
     override fun getPlayerGuild(uuid: UUID): ApiResponse<Guild> {
-        val url = (API_PREFIX + "guild").toHttpUrl().newBuilder()
-            .addQueryParameter("player", uuid.toString()).build()
-        return makeAuthenticatedRequest(url.toString()) { json ->
+        val url = buildUrl("guild", "player" to uuid.toString())
+        return makeAuthenticatedRequest(url) { json ->
             json.getAsJsonObjectOrNull("guild")?.toGuild(uuid)
-        }?.let { Successful(it, DataOrigin.RestApi) } ?: Unavailable()
+        }
     }
 
     override fun getBingoData(uuid: UUID): ApiResponse<SkyblockBingoData> {
-        val url = (API_PREFIX + "skyblock/bingo").toHttpUrl().newBuilder()
-            .addQueryParameter("uuid", uuid.toString()).build()
-        return makeAuthenticatedRequest(url.toString()) { json ->
+        val url = buildUrl("skyblock/bingo", "uuid" to uuid.toString())
+        return makeAuthenticatedRequest(url) { json ->
             json.toSkyblockBingoData(uuid)
-        }?.let { Successful(it, DataOrigin.RestApi) } ?: Unavailable()
+        }
     }
 
     override fun getCurrentBingoEvent(): CurrentBingoEvent? {
-        val url = (API_PREFIX + "resources/skyblock/bingo").toHttpUrl()
+        val url = buildUrl("resources/skyblock/bingo")
         return try {
-            val response = HypixelConnection.makeRequest(url.toString()).join()
+            val response = HypixelConnection.makeRequest(url).join()
             if (response.statusCode != 200 || response.body.isNullOrBlank()) return null
             val jsonElement = GsonProvider.gson.fromJson(response.body, JsonElement::class.java)
             if (!jsonElement.isJsonObject) return null
@@ -107,19 +107,19 @@ object RestApiClient : ApiClient, ResourceApiClient {
         }
     }
 
-    private fun <T> makeAuthenticatedRequest(url: String, parse: (com.google.gson.JsonObject) -> T?): T? {
+    private fun <T> makeAuthenticatedRequest(url: String, parse: (com.google.gson.JsonObject) -> T?): ApiResponse<T> {
         return try {
             val response = HypixelConnection.makeAuthenticatedRequest(url).join()
-            if (response.statusCode != 200 || response.body.isNullOrBlank()) return null
+            if (response.statusCode != 200 || response.body.isNullOrBlank()) return Unavailable()
             val jsonElement = GsonProvider.gson.fromJson(response.body, JsonElement::class.java)
-            if (!jsonElement.isJsonObject) return null
-            parse(jsonElement.asJsonObject)
+            if (!jsonElement.isJsonObject) return Unavailable()
+            parse(jsonElement.asJsonObject)?.let { Successful(it, DataOrigin.RestApi) } ?: Unavailable()
         } catch (e: CompletionException) {
             logger.warn("Failed to perform authenticated request to {}: {}", url, e.cause?.message ?: e.message)
-            null
+            Unavailable()
         } catch (e: JsonSyntaxException) {
             logger.warn("Malformed JSON from {}: {}", url, e.message)
-            null
+            Unavailable()
         }
     }
 }

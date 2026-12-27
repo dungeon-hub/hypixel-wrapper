@@ -3,6 +3,7 @@ package net.dungeonhub
 import com.google.gson.JsonArray
 import net.dungeonhub.hypixel.client.CacheApiClient
 import net.dungeonhub.hypixel.client.RestApiClient
+import net.dungeonhub.hypixel.client.responses.Unavailable
 import net.dungeonhub.hypixel.connection.HypixelApiConnection
 import net.dungeonhub.hypixel.entities.inventory.GemstoneQuality
 import net.dungeonhub.hypixel.entities.inventory.ItemStack
@@ -560,8 +561,6 @@ class TestSkyblockProfile {
     fun testNullResponse() {
         val uuid = UUID.fromString("4f326809-7578-47e3-bd75-a21b9470d333")
 
-        assertNull(nullResponseClient.fetchSkyblockProfiles(uuid))
-
         val profiles = nullResponseClient.getSkyblockProfiles(uuid).valueOrNull
 
         assertNull(profiles)
@@ -816,7 +815,7 @@ class TestSkyblockProfile {
         private val nullResponseClient: RestApiClient
             get() {
                 val client = spy(RestApiClient)
-                doReturn(null).whenever(client).fetchSkyblockProfiles(any())
+                doReturn(Unavailable()).whenever(client).getSkyblockProfiles(any())
                 return client
             }
 
