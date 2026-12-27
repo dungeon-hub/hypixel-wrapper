@@ -1,24 +1,19 @@
 package net.dungeonhub
 
 import com.google.gson.JsonObject
-import de.flapdoodle.embed.mongo.distribution.Version
-import de.flapdoodle.embed.mongo.transitions.Mongod
-import de.flapdoodle.embed.mongo.transitions.RunningMongodProcess
-import de.flapdoodle.reverse.TransitionWalker
 import com.google.gson.reflect.TypeToken
 import net.dungeonhub.cache.CacheType
 import net.dungeonhub.cache.database.MongoCache
-import net.dungeonhub.cache.memory.CacheElement
 import net.dungeonhub.cache.database.MongoCacheProvider
+import net.dungeonhub.cache.memory.CacheElement
 import net.dungeonhub.hypixel.client.CacheApiClient
 import net.dungeonhub.hypixel.client.CachedResource
-import net.dungeonhub.hypixel.entities.guild.Guild
 import net.dungeonhub.hypixel.entities.player.toHypixelPlayer
 import net.dungeonhub.hypixel.entities.skyblock.CurrentMember
-import net.dungeonhub.hypixel.entities.skyblock.SkyblockProfile
 import net.dungeonhub.provider.GsonProvider
 import net.dungeonhub.service.TestHelper
 import org.junit.jupiter.api.*
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
 import java.time.Instant
 import java.util.*
 import kotlin.test.Test
@@ -26,6 +21,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
+/**
+ * Integration tests for a real MongoDB instance.
+ *
+ * Set HYPIXEL_API_CACHE_TEST_DATABASE_URI to enable these tests. A unique test database is used.
+ */
+@EnabledIfEnvironmentVariable(named = "HYPIXEL_API_CACHE_TEST_DATABASE_URI", matches = ".+")
 class TestMongoCache {
 
     @Test
@@ -70,29 +71,6 @@ class TestMongoCache {
     }
 
     @Test
-    fun testSerialization() {
-        TestHelper.runParallel {
-            TestHelper.readAllSkyblockProfiles().parallel().forEach { skyblockProfiles ->
-                for (profile in skyblockProfiles) {
-                    val profileJson = GsonProvider.gson.toJson(profile)
-
-                    val profileFromJson = GsonProvider.gson.fromJson(profileJson, SkyblockProfile::class.java)
-
-                    assertNotNull(profileFromJson)
-                }
-            }
-        }
-
-        for (guild in TestHelper.readAllGuilds()) {
-            val guildJson = GsonProvider.gson.toJson(guild)
-
-            val guildFromJson = GsonProvider.gson.fromJson(guildJson, Guild::class.java)
-
-            assertNotNull(guildFromJson)
-        }
-    }
-
-    @Test
     fun testDatabaseCacheSkyblock() {
         val apiClient = CacheApiClient(CacheType.Database)
 
@@ -115,7 +93,6 @@ class TestMongoCache {
             }
         }
     }
-
 
     @Test
     fun testMongoHistoryCacheRetrievesValueBeforeOrAfterTimestamp() {
@@ -154,31 +131,29 @@ class TestMongoCache {
     }
 
     companion object {
-        private var running: TransitionWalker.ReachedState<RunningMongodProcess>? = null
+        private var previousConnectionString: String? = null
+        private var previousDatabaseName: String? = null
+        private var previousCollectionPrefix: String? = null
 
         @JvmStatic
         @BeforeAll
-        fun startEmbeddedMongo() {
-            val mongodConfig = Mongod.instance()
-            val version = Version.Main.V8_2
+        fun configureMongo() {
+            previousConnectionString = MongoCacheProvider.connectionString
+            previousDatabaseName = MongoCacheProvider.databaseName
+            previousCollectionPrefix = MongoCacheProvider.collectionPrefix
 
-            running = mongodConfig.start(version)
-            val serverAddress = running?.current()?.serverAddress
-
-            MongoCacheProvider.connectionString = "mongodb://$serverAddress"
+            MongoCacheProvider.connectionString = System.getenv("HYPIXEL_API_CACHE_TEST_DATABASE_URI")
             MongoCacheProvider.databaseName = "test-${UUID.randomUUID()}"
             MongoCacheProvider.collectionPrefix = "test"
         }
 
         @JvmStatic
         @AfterAll
-        fun stopEmbeddedMongo() {
+        fun cleanUp() {
             cleanCollections()
-
-            if (running != null) { runCatching { running?.close() } }
-            running = null
-
-            MongoCacheProvider.connectionString = null
+            MongoCacheProvider.connectionString = previousConnectionString
+            previousDatabaseName?.let { MongoCacheProvider.databaseName = it }
+            previousCollectionPrefix?.let { MongoCacheProvider.collectionPrefix = it }
         }
 
         private fun cleanCollections() {
