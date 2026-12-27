@@ -2,6 +2,12 @@ package net.dungeonhub.service
 
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import net.dungeonhub.hypixel.entities.bingo.CurrentBingoEvent
 import net.dungeonhub.hypixel.entities.bingo.SkyblockBingoData
 import net.dungeonhub.hypixel.entities.bingo.toCurrentBingoEvent
@@ -18,11 +24,6 @@ import net.dungeonhub.hypixel.entities.skyblock.toSkyblockProfile
 import net.dungeonhub.hypixel.entities.status.PlayerSession
 import net.dungeonhub.hypixel.entities.status.toPlayerSession
 import net.dungeonhub.provider.GsonProvider
-import okhttp3.MediaType.Companion.toMediaTypeOrNull
-import okhttp3.Protocol
-import okhttp3.Request
-import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Paths
@@ -39,20 +40,20 @@ object TestHelper {
         return javaClass.classLoader.getResourceAsStream(fileName)!!.reader(StandardCharsets.UTF_8).readText()
     }
 
-    fun String.toMockResponse(
-        url: String = "https://example.com",
+    fun String.toMockClient(
         code: Int = 200,
         contentType: String = "application/json"
-    ): Response {
-        return Response.Builder()
-            .request(Request.Builder().url(url).build())
-            .protocol(Protocol.HTTP_1_1)
-            .code(code)
-            .message("")
-            .body(
-                toResponseBody(contentType.toMediaTypeOrNull() ?: "application/json".toMediaTypeOrNull())
-            )
-            .build()
+    ): HttpClient {
+        val body = this
+        return HttpClient(
+            MockEngine {
+                respond(
+                    content = body,
+                    status = HttpStatusCode.fromValue(code),
+                    headers = headersOf(HttpHeaders.ContentType, contentType)
+                )
+            }
+        )
     }
 
     fun readFullSkyblockProfile(): List<SkyblockProfile> {

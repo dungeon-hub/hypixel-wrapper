@@ -1,6 +1,8 @@
 package net.dungeonhub
 
 import com.google.gson.JsonObject
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
 import io.mockk.every
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
@@ -14,12 +16,8 @@ import net.dungeonhub.hypixel.entities.player.toHypixelPlayer
 import net.dungeonhub.provider.HttpClientProvider
 import net.dungeonhub.provider.GsonProvider
 import net.dungeonhub.service.TestHelper
-import okhttp3.Call
-import okhttp3.OkHttpClient
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
-import org.mockito.kotlin.any
-import org.mockito.kotlin.mock
 import java.io.IOException
 import java.util.UUID
 import kotlin.test.Test
@@ -35,11 +33,11 @@ class TestStaleCacheFallback {
         HypixelConnection.apiKey = "test-api-key"
         mockkObject(HttpClientProvider)
         every { HttpClientProvider.httpClient }.returns(
-            mock<OkHttpClient> {
-                on { newCall(any()) }.thenAnswer {
-                    mock<Call> { on { execute() }.thenThrow(IOException("REST unavailable")) }
+            HttpClient(
+                MockEngine {
+                    throw IOException("REST unavailable")
                 }
-            }
+            )
         )
     }
 
