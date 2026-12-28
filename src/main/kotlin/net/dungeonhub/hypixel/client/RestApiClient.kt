@@ -113,12 +113,17 @@ object RestApiClient : ApiClient, ResourceApiClient {
             if (response.statusCode != 200 || response.body.isNullOrBlank()) return Unavailable()
             val jsonElement = GsonProvider.gson.fromJson(response.body, JsonElement::class.java)
             if (!jsonElement.isJsonObject) return Unavailable()
-            parse(jsonElement.asJsonObject)?.let { Successful(it, DataOrigin.RestApi) } ?: Unavailable()
+            val jsonObject = jsonElement.asJsonObject
+            if (jsonObject.getAsJsonPrimitiveOrNull("success")?.asBoolean != true) return Unavailable()
+            parse(jsonObject)?.let { Successful(it, DataOrigin.RestApi) } ?: Unavailable()
         } catch (e: CompletionException) {
             logger.warn("Failed to perform authenticated request to {}: {}", url, e.cause?.message ?: e.message)
             Unavailable()
         } catch (e: JsonSyntaxException) {
             logger.warn("Malformed JSON from {}: {}", url, e.message)
+            Unavailable()
+        } catch (e: ClassCastException) {
+            logger.warn("Unexpected JSON structure from {}: {}", url, e.message)
             Unavailable()
         }
     }

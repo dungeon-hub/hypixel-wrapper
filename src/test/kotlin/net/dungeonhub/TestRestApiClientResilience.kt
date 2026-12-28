@@ -15,6 +15,8 @@ import org.junit.jupiter.api.assertDoesNotThrow
 import java.io.IOException
 import java.util.UUID
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class TestRestApiClientResilience {
@@ -107,6 +109,34 @@ class TestRestApiClientResilience {
     fun testGetBingoDataReturnsNullOn522() {
         mockHttpClientReturns("Bad Gateway".toMockClient(code = 522, contentType = "text/plain"))
         assertNull(RestApiClient.getBingoData(testUuid).valueOrNull)
+    }
+
+    // --- Malformed and unsuccessful 200 responses ---
+
+    @Test
+    fun testGetPlayerDataReturnsNullWhenPlayerIsArray() {
+        mockHttpClientReturns("""{"success":true,"player":[]}""".toMockClient())
+        assertNull(RestApiClient.getPlayerData(testUuid).valueOrNull)
+    }
+
+    @Test
+    fun testGetPlayerDataReturnsNullWhenUuidIsArray() {
+        mockHttpClientReturns("""{"success":true,"player":{"uuid":[]}}""".toMockClient())
+        assertNull(RestApiClient.getPlayerData(testUuid).valueOrNull)
+    }
+
+    @Test
+    fun testGetSkyblockProfilesReturnsNullWhenUnsuccessful() {
+        mockHttpClientReturns("""{"success":false,"profiles":[]}""".toMockClient())
+        assertNull(RestApiClient.getSkyblockProfiles(testUuid).valueOrNull)
+    }
+
+    @Test
+    fun testGetSkyblockProfilesAcceptsEmptyProfilesWhenSuccessful() {
+        mockHttpClientReturns("""{"success":true,"profiles":[]}""".toMockClient())
+        val profiles = RestApiClient.getSkyblockProfiles(testUuid).valueOrNull
+        assertNotNull(profiles)
+        assertEquals(0, profiles.profiles.size)
     }
 
     // --- Missing rate-limit headers on 200 ---

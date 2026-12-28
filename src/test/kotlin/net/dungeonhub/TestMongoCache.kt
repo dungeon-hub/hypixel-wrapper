@@ -76,7 +76,7 @@ class TestMongoCache {
 
         TestHelper.runParallel {
             TestHelper.readAllSkyblockProfileObjects().parallel().forEach { skyblockProfiles ->
-                assertDoesNotThrow { apiClient.skyblockProfilesCache.store(skyblockProfiles) }
+                assertDoesNotThrow { apiClient.skyblockProfilesCache.store(skyblockProfiles, waitForInsertion = true) }
 
                 val loadedProfile =
                     assertDoesNotThrow { apiClient.skyblockProfilesCache.retrieve(skyblockProfiles.owner) }
