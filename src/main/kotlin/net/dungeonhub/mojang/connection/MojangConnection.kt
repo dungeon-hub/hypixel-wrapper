@@ -1,12 +1,15 @@
 package net.dungeonhub.mojang.connection
 
 import com.google.gson.JsonParser
+import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.isSuccess
+import kotlinx.coroutines.runBlocking
 import net.dungeonhub.cache.memory.HashMapCache
 import net.dungeonhub.exception.PlayerNotFoundException
 import net.dungeonhub.mojang.entity.Player
 import net.dungeonhub.mojang.entity.toPlayer
 import net.dungeonhub.provider.HttpClientProvider
-import okhttp3.Request
 import org.slf4j.LoggerFactory
 import java.io.IOException
 import java.time.Instant
@@ -33,26 +36,10 @@ object MojangConnection {
             return cachedEntry.value.id
         }
 
-        val request = Request.Builder()
-            .url("https://api.minecraftservices.com/minecraft/profile/lookup/name/$name")
-            .get()
-            .build()
-
-        try {
-            HttpClientProvider.httpClient.newCall(request).execute().use { response ->
-                if (response.isSuccessful && response.body != null) {
-                    val player = JsonParser.parseString(response.body!!.string()).asJsonObject.toPlayer()
-                    cache.store(player)
-                    return player.id
-                }
-            }
-        } catch (exception: IOException) {
-            logger.error(null, exception)
-        } catch (exception: NullPointerException) {
-            logger.error(null, exception)
-        }
-
-        throw PlayerNotFoundException(name)
+        val player = fetchPlayer("https://api.minecraftservices.com/minecraft/profile/lookup/name/$name")
+            ?: throw PlayerNotFoundException(name)
+        cache.store(player)
+        return player.id
     }
 
     @Throws(PlayerNotFoundException::class)
@@ -70,26 +57,29 @@ object MojangConnection {
             return cachedEntry.value.name
         }
 
-        val request = Request.Builder()
-            .url("https://api.minecraftservices.com/minecraft/profile/lookup/$uuid")
-            .get()
-            .build()
+        val player = fetchPlayer("https://api.minecraftservices.com/minecraft/profile/lookup/$uuid")
+            ?: throw PlayerNotFoundException(uuid)
+        cache.store(player)
+        return player.name
+    }
 
-        try {
-            HttpClientProvider.httpClient.newCall(request).execute().use { response ->
-                if (response.isSuccessful && response.body != null) {
-                    val player = JsonParser.parseString(response.body!!.string()).asJsonObject.toPlayer()
-                    cache.store(player)
-                    return player.name
+    private fun fetchPlayer(url: String): Player? {
+        return try {
+            runBlocking {
+                val response = HttpClientProvider.httpClient.get(url)
+                if (response.status.isSuccess()) {
+                    JsonParser.parseString(response.bodyAsText()).asJsonObject.toPlayer()
+                } else {
+                    null
                 }
             }
         } catch (exception: IOException) {
             logger.error(null, exception)
+            null
         } catch (exception: NullPointerException) {
             logger.error(null, exception)
+            null
         }
-
-        throw PlayerNotFoundException(uuid)
     }
 
     fun UUID.fetchMinecraftName(): String {

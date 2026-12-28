@@ -1,22 +1,22 @@
 package net.dungeonhub
 
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
 import io.mockk.every
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
 import net.dungeonhub.hypixel.client.RestApiClient
 import net.dungeonhub.hypixel.connection.HypixelConnection
 import net.dungeonhub.provider.HttpClientProvider
-import net.dungeonhub.service.TestHelper.toMockResponse
-import okhttp3.Call
-import okhttp3.OkHttpClient
+import net.dungeonhub.service.TestHelper.toMockClient
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.assertDoesNotThrow
-import org.mockito.kotlin.any
-import org.mockito.kotlin.mock
 import java.io.IOException
 import java.util.UUID
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class TestRestApiClientResilience {
@@ -43,13 +43,7 @@ class TestRestApiClientResilience {
     }
 
     @Test
-    fun testFetchSkyblockProfilesReturnsNullOnIOException() {
-        mockHttpClientThrows(IOException("simulated timeout"))
-        assertNull(RestApiClient.fetchSkyblockProfiles(testUuid))
-    }
-
-    @Test
-    fun testGetSkyblockProfilesReturnsEmptyOnIOException() {
+    fun testGetSkyblockProfilesReturnsNullOnIOException() {
         mockHttpClientThrows(IOException("simulated timeout"))
         val result = RestApiClient.getSkyblockProfiles(testUuid).valueOrNull
         assertNull(result)
@@ -89,32 +83,60 @@ class TestRestApiClientResilience {
 
     @Test
     fun testGetPlayerDataReturnsNullOn522() {
-        mockHttpClientReturns("Bad Gateway".toMockResponse(code = 522, contentType = "text/plain"))
+        mockHttpClientReturns("Bad Gateway".toMockClient(code = 522, contentType = "text/plain"))
         assertNull(RestApiClient.getPlayerData(testUuid).valueOrNull)
     }
 
     @Test
-    fun testFetchSkyblockProfilesReturnsNullOn522() {
-        mockHttpClientReturns("Bad Gateway".toMockResponse(code = 522, contentType = "text/plain"))
-        assertNull(RestApiClient.fetchSkyblockProfiles(testUuid))
+    fun testGetSkyblockProfilesReturnsNullOn522() {
+        mockHttpClientReturns("Bad Gateway".toMockClient(code = 522, contentType = "text/plain"))
+        assertNull(RestApiClient.getSkyblockProfiles(testUuid).valueOrNull)
     }
 
     @Test
     fun testGetSessionReturnsNullOn522() {
-        mockHttpClientReturns("Bad Gateway".toMockResponse(code = 522, contentType = "text/plain"))
+        mockHttpClientReturns("Bad Gateway".toMockClient(code = 522, contentType = "text/plain"))
         assertNull(RestApiClient.getSession(testUuid).valueOrNull)
     }
 
     @Test
     fun testGetGuildReturnsNullOn522() {
-        mockHttpClientReturns("Bad Gateway".toMockResponse(code = 522, contentType = "text/plain"))
+        mockHttpClientReturns("Bad Gateway".toMockClient(code = 522, contentType = "text/plain"))
         assertNull(RestApiClient.getGuild("DungeonHub").valueOrNull)
     }
 
     @Test
     fun testGetBingoDataReturnsNullOn522() {
-        mockHttpClientReturns("Bad Gateway".toMockResponse(code = 522, contentType = "text/plain"))
+        mockHttpClientReturns("Bad Gateway".toMockClient(code = 522, contentType = "text/plain"))
         assertNull(RestApiClient.getBingoData(testUuid).valueOrNull)
+    }
+
+    // --- Malformed and unsuccessful 200 responses ---
+
+    @Test
+    fun testGetPlayerDataReturnsNullWhenPlayerIsArray() {
+        mockHttpClientReturns("""{"success":true,"player":[]}""".toMockClient())
+        assertNull(RestApiClient.getPlayerData(testUuid).valueOrNull)
+    }
+
+    @Test
+    fun testGetPlayerDataReturnsNullWhenUuidIsArray() {
+        mockHttpClientReturns("""{"success":true,"player":{"uuid":[]}}""".toMockClient())
+        assertNull(RestApiClient.getPlayerData(testUuid).valueOrNull)
+    }
+
+    @Test
+    fun testGetSkyblockProfilesReturnsNullWhenUnsuccessful() {
+        mockHttpClientReturns("""{"success":false,"profiles":[]}""".toMockClient())
+        assertNull(RestApiClient.getSkyblockProfiles(testUuid).valueOrNull)
+    }
+
+    @Test
+    fun testGetSkyblockProfilesAcceptsEmptyProfilesWhenSuccessful() {
+        mockHttpClientReturns("""{"success":true,"profiles":[]}""".toMockClient())
+        val profiles = RestApiClient.getSkyblockProfiles(testUuid).valueOrNull
+        assertNotNull(profiles)
+        assertEquals(0, profiles.profiles.size)
     }
 
     // --- Missing rate-limit headers on 200 ---
@@ -123,7 +145,7 @@ class TestRestApiClientResilience {
     fun testMakeAuthenticatedRequestDoesNotThrowOnMissingRateLimitHeaders() {
         // A 200 response with no RateLimit-* headers previously caused NPE in createRateLimitResponse;
         // the fix makes it return null instead. The method should complete without throwing.
-        mockHttpClientReturns("""{"success":true,"session":{"online":false}}""".toMockResponse(code = 200))
+        mockHttpClientReturns("""{"success":true,"session":{"online":false}}""".toMockClient(code = 200))
         assertDoesNotThrow { RestApiClient.getSession(testUuid) }
     }
 
@@ -131,25 +153,15 @@ class TestRestApiClientResilience {
 
     private fun mockHttpClientThrows(exception: Exception) {
         every { HttpClientProvider.httpClient }.returns(
-            mock<OkHttpClient> {
-                on { newCall(any()) }.thenAnswer {
-                    mock<Call> {
-                        on { execute() }.thenThrow(exception)
-                    }
+            HttpClient(
+                MockEngine {
+                    throw exception
                 }
-            }
+            )
         )
     }
 
-    private fun mockHttpClientReturns(response: okhttp3.Response) {
-        every { HttpClientProvider.httpClient }.returns(
-            mock<OkHttpClient> {
-                on { newCall(any()) }.thenAnswer {
-                    mock<Call> {
-                        on { execute() }.thenReturn(response)
-                    }
-                }
-            }
-        )
+    private fun mockHttpClientReturns(client: HttpClient) {
+        every { HttpClientProvider.httpClient }.returns(client)
     }
 }
