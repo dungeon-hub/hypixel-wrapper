@@ -6,13 +6,9 @@ import io.mockk.unmockkAll
 import net.dungeonhub.mojang.connection.MojangConnection
 import net.dungeonhub.provider.HttpClientProvider
 import net.dungeonhub.service.TestHelper
-import net.dungeonhub.service.TestHelper.toMockResponse
-import okhttp3.Call
-import okhttp3.OkHttpClient
+import net.dungeonhub.service.TestHelper.toMockClient
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
-import org.mockito.kotlin.any
-import org.mockito.kotlin.mock
 import java.util.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -40,15 +36,7 @@ class TestMojangConnection {
             mockkObject(HttpClientProvider)
 
             every { HttpClientProvider.httpClient }.returns(
-                mock<OkHttpClient> {
-                    on { newCall(any()) }.thenAnswer {
-                        mock<Call> {
-                            on { execute() }.thenReturn(
-                                TestHelper.readFile("example_mojang_data.json").toMockResponse()
-                            )
-                        }
-                    }
-                }
+                TestHelper.readFile("example_mojang_data.json").toMockClient()
             )
         }
 

@@ -3,6 +3,7 @@ package net.dungeonhub
 import com.google.gson.JsonArray
 import net.dungeonhub.hypixel.client.CacheApiClient
 import net.dungeonhub.hypixel.client.RestApiClient
+import net.dungeonhub.hypixel.client.responses.Unavailable
 import net.dungeonhub.hypixel.connection.HypixelApiConnection
 import net.dungeonhub.hypixel.entities.inventory.GemstoneQuality
 import net.dungeonhub.hypixel.entities.inventory.ItemStack
@@ -51,10 +52,10 @@ class TestSkyblockProfile {
 
             assertNotNull(profile)
 
-            assertEquals(profile.cuteName, profileNames[profile.profileId.toString()])
+            assertEquals(profileNames[profile.profileId.toString()], profile.cuteName)
         }
 
-        assertEquals(profiles.size, 3)
+        assertEquals(3, profiles.size)
     }
 
     @Test
@@ -560,13 +561,9 @@ class TestSkyblockProfile {
     fun testNullResponse() {
         val uuid = UUID.fromString("4f326809-7578-47e3-bd75-a21b9470d333")
 
-        assertNull(nullResponseClient.fetchSkyblockProfiles(uuid))
+        val profiles = nullResponseClient.getSkyblockProfiles(uuid).valueOrNull
 
-        val profiles = nullResponseClient.getSkyblockProfiles(uuid)
-
-        assertNotNull(profiles)
-        assertEquals(uuid, profiles.owner)
-        assertEquals(0, profiles.profiles.size)
+        assertNull(profiles)
     }
 
     @Test
@@ -769,7 +766,7 @@ class TestSkyblockProfile {
 
         (apiConnection.client as CacheApiClient).skyblockProfilesCache.store(SkyblockProfiles(uuid, profile))
 
-        val statsOverview = apiConnection.getStatsOverview(uuid)
+        val statsOverview = apiConnection.getStatsOverview(uuid).valueOrNull
 
         assertNotNull(statsOverview)
         assertEquals("Blueberry", statsOverview.profileName)
@@ -818,7 +815,7 @@ class TestSkyblockProfile {
         private val nullResponseClient: RestApiClient
             get() {
                 val client = spy(RestApiClient)
-                doReturn(null).whenever(client).fetchSkyblockProfiles(any())
+                doReturn(Unavailable()).whenever(client).getSkyblockProfiles(any())
                 return client
             }
 

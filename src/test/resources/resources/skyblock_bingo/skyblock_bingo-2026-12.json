@@ -1,0 +1,262 @@
+{
+  "success": true,
+  "lastUpdated": 1796367759682,
+  "id": 60,
+  "name": "December 2026",
+  "start": 1796101200000,
+  "end": 1796706000000,
+  "modifier": "NORMAL",
+  "goals": [
+    {
+      "id": "kill_goblins",
+      "name": "Goblin Slayer",
+      "tiers": [
+        400000,
+        800000,
+        1200000,
+        1600000,
+        2000000
+      ],
+      "progress": 752156,
+      "lore": "§7Kill §a2M Goblins§7.",
+      "fullLore": [
+        "§7Kill §a2M Goblins§7."
+      ]
+    },
+    {
+      "id": "SOLVE_PUZZLER",
+      "name": "A Real Head Scratcher",
+      "lore": "§7Complete §6Puzzler§7's quest",
+      "fullLore": [
+        "§7Complete §6Puzzler§7's quest"
+      ]
+    },
+    {
+      "id": "collection_bone",
+      "name": "Bone Collector",
+      "lore": "§7Reach §a60,000 §7Bone Collection.",
+      "fullLore": [
+        "§7Reach §a60,000 §7Bone Collection."
+      ],
+      "requiredAmount": 60000
+    },
+    {
+      "id": "OBTAIN_JACOB_BRONZE",
+      "name": "Podium Position",
+      "lore": "§7Obtain a §cBronze§7 or higher §cMedal§7 in Jacob's Farming Contest.",
+      "fullLore": [
+        "§7Obtain a §cBronze§7 or higher §cMedal§7 in Jacob's Farming Contest."
+      ]
+    },
+    {
+      "id": "wear_unique_armor_18",
+      "name": "Fashionable",
+      "lore": "§7Wear §e18 §7unique Armor Sets.",
+      "fullLore": [
+        "§7Wear §e18 §7unique Armor Sets."
+      ],
+      "requiredAmount": 18
+    },
+    {
+      "id": "craft_minions",
+      "name": "Minion Machine",
+      "lore": "§7Obtain §a25 §7unique Minions.",
+      "fullLore": [
+        "§7Obtain §a25 §7unique Minions."
+      ],
+      "requiredAmount": 25
+    },
+    {
+      "id": "loot_drop",
+      "name": "Lucky Looter",
+      "tiers": [
+        50000,
+        100000,
+        150000,
+        200000,
+        250000
+      ],
+      "progress": 199178,
+      "lore": "§7Loot §e250k §7drops with a chance of §e1% §7or lower",
+      "fullLore": [
+        "§7Loot §e250k §7drops with a chance of §e1% §7or lower"
+      ]
+    },
+    {
+      "id": "stat_walk_speed",
+      "name": "I Am Speed",
+      "lore": "§7Reach §f250 §f Speed§7.",
+      "fullLore": [
+        "§7Reach §f250 §f Speed§7."
+      ],
+      "requiredAmount": 250
+    },
+    {
+      "id": "EQUIP_DOLPHIN_COMMON",
+      "name": "Friend Of The Seas",
+      "lore": "§7Equip a §fCommon §7or higher tiered §fDolphin Pet§7.",
+      "fullLore": [
+        "§7Equip a §fCommon §7or higher tiered §fDolphin Pet§7."
+      ]
+    },
+    {
+      "id": "collection_diamond",
+      "name": "Diamond Collector",
+      "lore": "§7Reach §a40,000 §7Diamond Collection.",
+      "fullLore": [
+        "§7Reach §a40,000 §7Diamond Collection."
+      ],
+      "requiredAmount": 40000
+    },
+    {
+      "id": "obtain_item_cheetah_talisman",
+      "name": "Cheetah",
+      "lore": "§7Obtain a §5Cheetah Talisman§7.",
+      "fullLore": [
+        "§7Obtain a §5Cheetah Talisman§7."
+      ]
+    },
+    {
+      "id": "upgrade_pet",
+      "name": "Petsitter",
+      "lore": "§7§7Upgrade a pet with §a§bKat§7.",
+      "fullLore": [
+        "§7§7Upgrade a pet with §a§bKat§7."
+      ]
+    },
+    {
+      "id": "kill_dungeon_boss_catacombs_2",
+      "name": "Scarf Offensive",
+      "tiers": [
+        800,
+        1600,
+        2400,
+        3200,
+        4000
+      ],
+      "progress": 4974,
+      "lore": "§7Defeat §cScarf §a4,000 §7times.",
+      "fullLore": [
+        "§7Defeat §cScarf §a4,000 §7times."
+      ]
+    },
+    {
+      "id": "obtain_crystal",
+      "name": "Amber Crystal",
+      "lore": "§7Obtain an §6Amber Crystal §7in the §5Crystal Hollows§7.",
+      "fullLore": [
+        "§7Obtain an §6Amber Crystal §7in the §5Crystal Hollows§7."
+      ]
+    },
+    {
+      "id": "GET_SKILL_mining_5",
+      "name": "Miner",
+      "lore": "§7Obtain level §e5§7 in the §6Mining §7Skill.",
+      "fullLore": [
+        "§7Obtain level §e5§7 in the §6Mining §7Skill."
+      ]
+    },
+    {
+      "id": "stat_health",
+      "name": "Healthy",
+      "lore": "§7Reach §c500 §c Health§7.",
+      "fullLore": [
+        "§7Reach §c500 §c Health§7."
+      ],
+      "requiredAmount": 500
+    },
+    {
+      "id": "skill_average",
+      "name": "Skill Average",
+      "lore": "§7Reach a non-cosmetic Skill Average of §a14§7.",
+      "fullLore": [
+        "§7Reach a non-cosmetic Skill Average of §a14§7."
+      ],
+      "requiredAmount": 14
+    },
+    {
+      "id": "complete_commissions",
+      "name": "Commission Master",
+      "lore": "§7Complete §e8 Commissions§7 in the §2Dwarven Mines§7, §5Crystal Hollows§7, or §bGlacite Tunnels§7.",
+      "fullLore": [
+        "§7Complete §e8 Commissions§7 in the §2Dwarven Mines§7, §5Crystal Hollows§7, or §bGlacite Tunnels§7."
+      ],
+      "requiredAmount": 8
+    },
+    {
+      "id": "kill_endermen",
+      "name": "Enderman Slayer",
+      "tiers": [
+        500000,
+        1000000,
+        1500000,
+        2000000,
+        2500000
+      ],
+      "progress": 1371422,
+      "lore": "§7Kill §a2.5M Endermen§7.",
+      "fullLore": [
+        "§7Kill §a2.5M Endermen§7."
+      ]
+    },
+    {
+      "id": "reforge_dirty",
+      "name": "Dirty Reforger",
+      "lore": "§7Apply the §9Dirty §7reforge to an item.",
+      "fullLore": [
+        "§7Apply the §9Dirty §7reforge to an item."
+      ]
+    },
+    {
+      "id": "wear_accessories",
+      "name": "Bedazzled",
+      "lore": "§7Equip §a17 §7unique Accessories.",
+      "fullLore": [
+        "§7Equip §a17 §7unique Accessories."
+      ],
+      "requiredAmount": 17
+    },
+    {
+      "id": "collection_mushroom_collection",
+      "name": "Mushroom Collector",
+      "lore": "§7Reach §a40,000 §7Mushroom Collection.",
+      "fullLore": [
+        "§7Reach §a40,000 §7Mushroom Collection."
+      ],
+      "requiredAmount": 40000
+    },
+    {
+      "id": "wear_armor_angler",
+      "name": "Fisherman",
+      "lore": "§7Wear §a4 pieces §7of the §aAngler Armor Set§7.",
+      "fullLore": [
+        "§7Wear §a4 pieces §7of the §aAngler Armor Set§7."
+      ],
+      "requiredAmount": 4
+    },
+    {
+      "id": "complete_nucleus",
+      "name": "Divan's Chance",
+      "lore": "§7Place all 5 crystals in the Nucleus in the §dCrystal Hollows§7.",
+      "fullLore": [
+        "§7Place all 5 crystals in the Nucleus in the §dCrystal Hollows§7."
+      ]
+    },
+    {
+      "id": "collect_pelts",
+      "name": "Hunter",
+      "tiers": [
+        20000,
+        40000,
+        60000,
+        80000,
+        100000
+      ],
+      "progress": 132851,
+      "lore": "§7Collect §6100k Pelts§7.",
+      "fullLore": [
+        "§7Collect §6100k Pelts§7."
+      ]
+    }
+  ]
+}

@@ -2,13 +2,13 @@ import net.thebugmc.gradle.sonatypepublisher.PublishingType
 
 plugins {
     id("java-library")
-    id("net.thebugmc.gradle.sonatype-central-portal-publisher").version("1.2.3")
-    kotlin("jvm") version "2.1.0"
+    id("net.thebugmc.gradle.sonatype-central-portal-publisher").version("1.2.4")
+    kotlin("jvm") version "2.3.10"
 }
 
 group = "net.dungeon-hub"
 val artifactId = "hypixel-wrapper"
-version = "0.7.3"
+version = "0.8.0"
 description = "A simple Kotlin wrapper for the Hypixel API, including a cache."
 
 repositories {
@@ -24,23 +24,26 @@ dependencies {
     //Functionality
     api("net.hypixel:hypixel-api-core:4.4")
     api("me.nullicorn:Nedit:2.2.0")
+    api("com.google.code.gson:gson:2.14.0")
 
     //HTTP Client
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("io.ktor:ktor-client-content-negotiation:3.3.3")
+    implementation("io.ktor:ktor-client-core:3.3.3")
+    implementation("io.ktor:ktor-client-java:3.3.3")
 
     //Logging
-    implementation("org.slf4j:slf4j-api:2.0.17")
+    implementation("org.slf4j:slf4j-api:2.0.20")
 
     //Database
-    implementation("org.mongodb:mongodb-driver-sync:5.1.0")
-    testImplementation("de.flapdoodle.embed:de.flapdoodle.embed.mongo:3.5.4")
+    implementation("org.mongodb:mongodb-driver-sync:5.14.0")
 
     //Testing
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation(kotlin("test"))
-    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
-    testImplementation("org.mockito.kotlin:mockito-kotlin:5.4.0")
-    testImplementation("io.mockk:mockk:1.14.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+    testImplementation("io.ktor:ktor-client-mock:3.3.3")
+    testImplementation("org.mockito.kotlin:mockito-kotlin:6.4.0")
+    testImplementation("io.mockk:mockk:1.14.11")
 }
 
 centralPortal {
@@ -84,7 +87,7 @@ centralPortal {
 }
 
 kotlin {
-    jvmToolchain(17)
+    jvmToolchain(25)
     compilerOptions {
         freeCompilerArgs.add("-Xjvm-default=all")
     }

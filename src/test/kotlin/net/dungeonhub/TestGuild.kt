@@ -1,5 +1,6 @@
 package net.dungeonhub
 
+import io.ktor.http.Url
 import io.mockk.every
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
@@ -8,7 +9,6 @@ import net.dungeonhub.hypixel.connection.HypixelConnection
 import net.dungeonhub.hypixel.entities.guild.GuildMasterRank
 import net.dungeonhub.service.TestHelper
 import net.hypixel.api.http.HypixelHttpResponse
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.assertDoesNotThrow
@@ -18,12 +18,12 @@ import kotlin.test.*
 class TestGuild {
     @Test
     fun testGuildRequestParsing() {
-        assertNotNull(RestApiClient.getGuild("Freiheit"))
-        assertNotNull(RestApiClient.getGuild("Dungeon Hub"))
-        assertNotNull(RestApiClient.getGuild("DungeonHub"))
+        assertNotNull(RestApiClient.getGuild("Freiheit").valueOrNull)
+        assertNotNull(RestApiClient.getGuild("Dungeon Hub").valueOrNull)
+        assertNotNull(RestApiClient.getGuild("DungeonHub").valueOrNull)
 
-        assertNull(RestApiClient.getGuild("unknown guild"))
-        assertNull(RestApiClient.getGuild("abcdefghijklmnopqrstuvwxyz"))
+        assertNull(RestApiClient.getGuild("unknown guild").valueOrNull)
+        assertNull(RestApiClient.getGuild("abcdefghijklmnopqrstuvwxyz").valueOrNull)
     }
 
     @Test
@@ -94,7 +94,7 @@ class TestGuild {
                     return@answers CompletableFuture.completedFuture(HypixelHttpResponse(404, null, null))
                 }
 
-                val guildName = url.toHttpUrl().queryParameter("name")
+                val guildName = Url(url).parameters["name"]
 
                 try {
                     val json = "{\"success\": true, \"guild\": " + TestHelper.readFile("guilds/$guildName.json") + "}"
