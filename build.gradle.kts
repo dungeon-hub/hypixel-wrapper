@@ -24,7 +24,7 @@ dependencies {
     //Functionality
     api("net.hypixel:hypixel-api-core:4.4")
     api("me.nullicorn:Nedit:2.2.0")
-    api("com.google.code.gson:gson:2.14.0")
+    api("com.google.code.gson:gson:2.15.0")
 
     //HTTP Client
     implementation("io.ktor:ktor-client-content-negotiation:3.3.3")
