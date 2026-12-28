@@ -16,8 +16,11 @@ import org.bson.Document
 import org.bson.conversions.Bson
 import org.junit.jupiter.api.assertDoesNotThrow
 import java.time.Instant
+import java.util.concurrent.ExecutionException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 
 class TestMongoCacheResilience {
@@ -105,11 +108,12 @@ class TestMongoCacheResilience {
     }
 
     @Test
-    fun testStoreDoesNotThrowWhenMongoDown() {
+    fun testStoreThrowsWhenMongoDownAndInsertionIsAwaited() {
         val cache = buildFaultyCache()
-        assertDoesNotThrow {
+        val exception = assertFailsWith<ExecutionException> {
             cache.store("hello", waitForInsertion = true)
         }
+        assertIs<MongoException>(exception.cause)
     }
 
     @Test

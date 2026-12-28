@@ -149,6 +149,7 @@ class MongoCache<T, K>(
                 collection.insertOne(document)
             } catch (mongoException: MongoException) {
                 logger.warn("MongoDB unavailable during store for key {}: {}", serializedKey, mongoException.message)
+                if (waitForInsertion) throw mongoException
             }
         }
         if (waitForInsertion) future.get()

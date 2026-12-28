@@ -2,6 +2,7 @@ package net.dungeonhub
 
 import com.google.gson.JsonObject
 import com.google.gson.reflect.TypeToken
+import com.mongodb.client.model.Filters
 import net.dungeonhub.cache.CacheType
 import net.dungeonhub.cache.database.MongoCache
 import net.dungeonhub.cache.database.MongoCacheProvider
@@ -73,10 +74,15 @@ class TestMongoCache {
     @Test
     fun testDatabaseCacheSkyblock() {
         val apiClient = CacheApiClient(CacheType.Database)
+        val profilesCollection = MongoCacheProvider.getCollection(CachedResource.SkyblockProfiles.resourceName)
 
         TestHelper.runParallel {
             TestHelper.readAllSkyblockProfileObjects().parallel().forEach { skyblockProfiles ->
-                assertDoesNotThrow { apiClient.skyblockProfilesCache.store(skyblockProfiles, waitForInsertion = true) }
+                apiClient.skyblockProfilesCache.store(skyblockProfiles, waitForInsertion = true)
+                assertEquals(
+                    1L,
+                    profilesCollection.countDocuments(Filters.eq("key", skyblockProfiles.owner.toString()))
+                )
 
                 val loadedProfile =
                     assertDoesNotThrow { apiClient.skyblockProfilesCache.retrieve(skyblockProfiles.owner) }
