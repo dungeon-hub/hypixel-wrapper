@@ -29,7 +29,7 @@ dependencies {
     //HTTP Client
     implementation("io.ktor:ktor-client-content-negotiation:3.3.3")
     implementation("io.ktor:ktor-client-core:3.3.3")
-    implementation("io.ktor:ktor-client-java:3.3.3")
+    implementation("io.ktor:ktor-client-java:3.6.3")
 
     //Logging
     implementation("org.slf4j:slf4j-api:2.0.20")
