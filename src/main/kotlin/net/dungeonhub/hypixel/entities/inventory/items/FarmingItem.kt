@@ -1,0 +1,24 @@
+package net.dungeonhub.hypixel.entities.inventory.items
+
+interface FarmingItem : SkyblockItemFactory {
+    val farmedCultivating: Int?
+        get() = extraAttributes.getInt("farmed_cultivating", -1).takeIf { it != -1 }
+
+    val farmedCrops: Int?
+        get() = extraAttributes.getInt("mined_crops", -1).takeIf { it != -1 }
+
+    val farmingForDummies: Int
+        get() = extraAttributes.getInt("farming_for_dummies_count", 0)
+
+    val levelableExperience: Int?
+        get() = extraAttributes.getInt("levelable_exp", -1).takeIf { it != -1 }
+
+    val levelableLevel: Int?
+        get() = extraAttributes.getInt("levelable_lvl", -1).takeIf { it != -1 }
+
+    val levelableOverclocks: Int?
+        get() = extraAttributes.getInt("levelable_overclocks", -1).takeIf { it != -1 }
+
+    val toolkitType: String?
+        get() = extraAttributes.getString("toolkit_type")
+}

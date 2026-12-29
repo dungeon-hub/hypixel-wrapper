@@ -17,7 +17,7 @@ open class Drill(raw: NBTCompound) : MiningTool(raw), PowderCoatableItem {
      * @see DrillPartId
      */
     val upgradeModule: SkyblockItemId?
-        get() = extraAttributes.getString("drill_part_upgrade_module")
+        get() = (extraAttributes.getString("drill_part_upgrade_module") ?: extraAttributes.getString("upgrade_module"))
             ?.let { KnownSkyblockItemId.fromApiName(it.uppercase()) }
 
     /**
@@ -30,6 +30,6 @@ open class Drill(raw: NBTCompound) : MiningTool(raw), PowderCoatableItem {
      * @see DrillPartId
      */
     val fuelTank: SkyblockItemId?
-        get() = extraAttributes.getString("drill_part_fuel_tank")
+        get() = (extraAttributes.getString("drill_part_fuel_tank") ?: extraAttributes.getString("fuel_tank"))
             ?.let { KnownSkyblockItemId.fromApiName(it.uppercase()) }
 }

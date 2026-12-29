@@ -59,7 +59,6 @@ enum class AdminItemId(override val apiName: String, override val itemClass: ((S
     GiantFlesh("GIANT_FLESH"),
     GiantPileOfCash("PILE_OF_CASH"),
     GiantTheFish("GIANT_THE_FISH"),
-    GraySheepSkin("PET_SKIN_SHEEP_GRAY"),
     GreaterStorageUpgrade("GREATER_ENCHANTED_CHEST_UPGRADE"),
     GreenSheepSkin("PET_SKIN_SHEEP_GREEN"),
     GrizzlyPaw("GRIZZLY_PAW", { Accessory(it.raw) }),

@@ -139,6 +139,16 @@ enum class KnownSkill(
     ),
     Hunting("SKILL_HUNTING", 50);
 
+    enum class AdditionalSkillData(override val apiName: String) : Skill {
+        ForagingExtraLevelCap("SKILL_FORAGING_extra_level_cap");
+
+        companion object {
+            fun fromApiName(apiName: String): AdditionalSkillData? {
+                return entries.firstOrNull { it.apiName == apiName }
+            }
+        }
+    }
+
     enum class DeprecatedSkill(override val apiName: String) : Skill {
         Dungeoneering("SKILL_DUNGEONEERING");
     }
@@ -160,7 +170,7 @@ enum class KnownSkill(
             return entries.firstOrNull { it.apiName == apiName }
                 ?: DeprecatedSkill.entries.firstOrNull {
                     it.apiName == apiName
-                } ?: UnknownSkill(apiName)
+                } ?: AdditionalSkillData.fromApiName(apiName) ?: UnknownSkill(apiName)
         }
     }
 }

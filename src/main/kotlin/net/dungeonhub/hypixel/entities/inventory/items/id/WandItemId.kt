@@ -29,5 +29,6 @@ enum class WandItemId(override val apiName: String, override val itemClass: ((Sk
     WandOfMending("WAND_OF_MENDING", { Wand(it.raw) }),
     WandOfRestoration("WAND_OF_RESTORATION", { Wand(it.raw) }),
     WandOfStrength("WAND_OF_STRENGTH", { Wand(it.raw) }),
-    WizardWand("WIZARD_WAND", { WizardWand(it.raw) });
+    WizardWand("WIZARD_WAND", { WizardWand(it.raw) }),
+    WolfRepellent("WOLF_REPELLENT", { Wand(it.raw) });
 }

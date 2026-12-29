@@ -3,6 +3,7 @@ package net.dungeonhub.hypixel.entities.skyblock.misc
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import net.dungeonhub.hypixel.entities.skyblock.KnownSkill
+import net.dungeonhub.hypixel.entities.skyblock.KnownSkill.AdditionalSkillData
 import net.dungeonhub.hypixel.entities.skyblock.Skill
 import net.dungeonhub.provider.getAsJsonArrayOrNull
 import net.dungeonhub.provider.getAsJsonObjectOrNull
@@ -14,7 +15,8 @@ import java.time.Instant
 class MemberPlayerData(
     val experience: MutableMap<Skill, Double>?,
     val visitedZones: JsonArray?,
-    val lastDeath: Instant?
+    val lastDeath: Instant?,
+    val additionalExperience: MutableMap<AdditionalSkillData, Double>? = null
 ) {
     val nonCosmeticExperience: Map<KnownSkill, Double>?
         get() {
@@ -37,11 +39,21 @@ class MemberPlayerData(
 }
 
 fun JsonObject.toPlayerData(): MemberPlayerData {
+    val experienceJson = getAsJsonObjectOrNull("experience")
+
     val memberData = MemberPlayerData(
-        getAsJsonObjectOrNull("experience")?.entrySet()
-            ?.associate { KnownSkill.fromApiName(it.key) to it.value.asDouble }?.toMutableMap(),
+        experienceJson?.entrySet()?.mapNotNull { (key, value) ->
+            if (AdditionalSkillData.fromApiName(key) == null) {
+                KnownSkill.fromApiName(key) to value.asDouble
+            } else {
+                null
+            }
+        }?.toMap()?.toMutableMap(),
         getAsJsonArrayOrNull("visited_zones"),
-        getAsJsonPrimitiveOrNull("last_death")?.asLong?.fromSkyblockTime()
+        getAsJsonPrimitiveOrNull("last_death")?.asLong?.fromSkyblockTime(),
+        experienceJson?.entrySet()?.mapNotNull { (key, value) ->
+            AdditionalSkillData.fromApiName(key)?.let { it to value.asDouble }
+        }?.toMap()?.toMutableMap()
     )
 
     return memberData

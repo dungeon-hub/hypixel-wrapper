@@ -21,14 +21,17 @@ enum class MementoItemId(override val apiName: String, override val itemClass: (
     ExpensiveToy("EXPENSIVE_TOY", { Memento(it.raw) }),
     FrenchBread("FRENCH_BREAD", { Memento(it.raw) }),
     GoldenCollar("GOLDEN_COLLAR", { Memento(it.raw) }),
+    HubFishingChallengeFlyer("HUB_FISHING_CHALLENGE_FLYER", { Memento(it.raw) }),
     LockedBallotBox("LOCKED_BALLOT_BOX", { Memento(it.raw) }),
+    MediocreDrawingOfAFish("MEDIOCRE_FISH_DRAWING", { Memento(it.raw) }),
     MoldyMuffin("MOLDY_MUFFIN", { Memento(it.raw) }),
     PaintersPalette("PAINTERS_PALETTE", { Memento(it.raw) }),
     PieceOfWizardPortal("WIZARD_PORTAL_MEMENTO", { Memento(it.raw) }),
+    RustySpoon("RUSTY_SPOON", { Memento(it.raw) }),
     ShinyRelic("SHINY_RELIC", { Memento(it.raw) }),
+    SplendidDrawingOfAFish("SPLENDID_FISH_DRAWING", { Memento(it.raw) }),
     ThereAndBackAgain("RIFT_COMPLETION_MEMENTO", { Memento(it.raw) }),
-    MediocreDrawingOfAFish("MEDIOCRE_FISH_DRAWING", { Memento(it.raw) }),
-    SplendidDrawingOfAFish("SPLENDID_FISH_DRAWING", { Memento(it.raw) });
+    VillagerDoll("VILLAGER_DOLL", { Memento(it.raw) });
 
     constructor(apiName: String) : this(apiName, { it })
 }
