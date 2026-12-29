@@ -57,7 +57,6 @@ enum class WeaponItemId(override val apiName: String, override val itemClass: ((
     EonPickaxe("EON_PICKAXE", { Sword(it.raw) }),
     ExplosiveBow("EXPLOSIVE_BOW", { Bow(it.raw) }),
     FancySword("FANCY_SWORD", { Sword(it.raw) }),
-    FatefulStinger("FATEFUL_STINGER", { Bow(it.raw) }),
     FelSword("FEL_SWORD", { FelSword(it.raw) }),
     FelthornReaper("FELTHORN_REAPER", { Sword(it.raw) }),
     FireFreezeStaff("FIRE_FREEZE_STAFF", { Sword(it.raw) }),

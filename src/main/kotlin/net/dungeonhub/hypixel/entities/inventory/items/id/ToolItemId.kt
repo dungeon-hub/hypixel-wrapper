@@ -108,7 +108,6 @@ enum class ToolItemId(override val apiName: String, override val itemClass: ((Sk
     NewtonNetherWartsHoeRare("THEORETICAL_HOE_WARTS_3", { FarmingTool(it.raw) }),
     NewtonNetherWartsHoeUncommon("THEORETICAL_HOE_WARTS_2", { FarmingTool(it.raw) }),
     NexTitanum("NEX_TITANUM", { HuntingAxe(it.raw) }),
-    Overclocker3000("OVERCLOCKER_3000", { Drill(it.raw) }),
     Pickonimbus2000("PICKONIMBUS", { Pickonimbus(it.raw) }),
     PigAxe("PIG_AXE", { JakeShopAxe(it.raw) }),
     PioneerPickaxe("ALPHA_PICK", { MiningTool(it.raw) }),
