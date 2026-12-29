@@ -72,8 +72,9 @@ object SkyblockItemHelper {
             "drill_part_upgrade_module",
             "drill_part_engine",
             "drill_part_fuel_tank",
-            "fuel_tank",
             "upgrade_module",
+            "engine",
+            "fuel_tank",
             "polarvoid"
         ),
         DrillPart::class.java to listOf("stored_drill_fuel"),
@@ -92,7 +93,7 @@ object SkyblockItemHelper {
             "levelable_overclocks",
             "toolkit_type"
         ),
-        HuntingItem::class.java to listOf("toolkit_type", "logs_cut", "absorb_logs_chopped", "booster_tiers"),
+        HuntingItem::class.java to listOf("toolkit_type", "logs_cut", "absorb_logs_chopped"),
         FelSword::class.java to listOf("sword_kills"),
         FermentoHelmet::class.java to listOf("favorite_crop"),
         FinalDestinationArmor::class.java to listOf("eman_kills"),
@@ -110,6 +111,7 @@ object SkyblockItemHelper {
             "dungeon_skill_req",
             "baseStatBoostPercentage",
             "boosters",
+            "booster_tiers",
             "attributeMenuValue",
             "item_tier",
             "item_durability"

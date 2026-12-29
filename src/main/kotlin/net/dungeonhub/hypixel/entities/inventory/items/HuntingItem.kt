@@ -9,7 +9,4 @@ interface HuntingItem : SkyblockItemFactory {
 
     val absorbLogsChopped: Int?
         get() = extraAttributes.getInt("absorb_logs_chopped", -1).takeIf { it != -1 }
-
-    val boosterTiers: Int?
-        get() = extraAttributes.getInt("booster_tiers", -1).takeIf { it != -1 }
 }
