@@ -10,8 +10,8 @@ interface FarmingItem : SkyblockItemFactory {
     val farmingForDummies: Int
         get() = extraAttributes.getInt("farming_for_dummies_count", 0)
 
-    val levelableExperience: Int?
-        get() = extraAttributes.getInt("levelable_exp", -1).takeIf { it != -1 }
+    val levelableExperience: Double?
+        get() = extraAttributes.getDouble("levelable_exp", -1.0).takeIf { it != -1.0 }
 
     val levelableLevel: Int?
         get() = extraAttributes.getInt("levelable_lvl", -1).takeIf { it != -1 }

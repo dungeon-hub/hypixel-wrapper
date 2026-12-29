@@ -313,6 +313,7 @@ class TestSkyblockProfile {
                 if (item is Gear) {
                     assertTrue(item.runes.isEmpty() || item.runes.size == 1)
                     assertDoesNotThrow { item.dungeonSkillRequirement }
+                    assertDoesNotThrow { item.boosterTiers }
                 }
 
                 if (item is ItemWithGems) {
@@ -445,6 +446,10 @@ class TestSkyblockProfile {
 
                 if (item is KuudraTeethPlaque) {
                     assertDoesNotThrow { item.rarity }
+                }
+
+                if (item is CatacombsGobbler) {
+                    assertDoesNotThrow { item.gobblerRarity }
                 }
 
                 if (item is FishingTool) {

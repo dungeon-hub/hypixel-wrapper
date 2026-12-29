@@ -28,8 +28,10 @@ open class Gear(raw: NBTCompound) : SkyblockItem(raw), EnchantableItem, Reforgea
     val boosters: List<String>?
         get() = extraAttributes.getList("boosters")?.map { it.toString() }
 
-    val boosterTiers: Int?
-        get() = extraAttributes.getInt("booster_tiers", -1).takeIf { it != -1 }
+    val boosterTiers: Map<String, Int>
+        get() = extraAttributes.getCompound("booster_tiers")?.mapValues { (_, value) ->
+            (value as Number).toInt()
+        } ?: emptyMap()
 
     val attributeMenuValue: Int?
         get() = extraAttributes.getInt("attributeMenuValue", -1).takeIf { it != -1 }
