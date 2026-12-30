@@ -8,7 +8,7 @@ plugins {
 
 group = "net.dungeon-hub"
 val artifactId = "hypixel-wrapper"
-version = "0.8.0"
+version = "0.9.0"
 description = "A simple Kotlin wrapper for the Hypixel API, including a cache."
 
 repositories {
@@ -24,12 +24,12 @@ dependencies {
     //Functionality
     api("net.hypixel:hypixel-api-core:4.4")
     api("me.nullicorn:Nedit:2.2.0")
-    api("com.google.code.gson:gson:2.14.0")
+    api("com.google.code.gson:gson:2.15.0")
 
     //HTTP Client
     implementation("io.ktor:ktor-client-content-negotiation:3.3.3")
     implementation("io.ktor:ktor-client-core:3.3.3")
-    implementation("io.ktor:ktor-client-java:3.3.3")
+    implementation("io.ktor:ktor-client-java:3.6.3")
 
     //Logging
     implementation("org.slf4j:slf4j-api:2.0.20")
