@@ -281,6 +281,8 @@ class TestSkyblockProfile {
                             inventory.backpackContents.values.forEach { checkItems(it.items.filterNotNull()) }
                             checkItems(inventory.wardrobeContents?.items?.filterNotNull() ?: emptyList())
                         }
+
+                        member.loadout?.allItems?.forEach { checkItems(it.items.filterNotNull()) }
                     }
                 }
             }
@@ -342,8 +344,12 @@ class TestSkyblockProfile {
 
                 if (item is WitherBlade) {
                     assertNotNull(item.abilityScrolls)
+                } else if (item is HelixArmor) {
+                    assertNotNull(item.abilityScrolls)
                 } else {
-                    assertTrue { !item.extraAttributes.contains("ability_scroll") }
+                    assertTrue("Item ${item.id.apiName} has ability_scroll, but the wrapper doesn't acknowledge that!") {
+                        !item.extraAttributes.contains("ability_scroll")
+                    }
                 }
 
                 if (item is ItemWithAttributes) {
@@ -1651,7 +1657,7 @@ class TestSkyblockProfile {
             MiscItemId.Foraging2TravelScroll,
             MiscItemId.ForagingFortuneBooster,
             MiscItemId.HarpoonLauncher,
-            MiscItemId.HuntingToolkit,
+            ConsumableItemId.HuntingToolkit,
             MiscItemId.LargeScaffolding,
             MiscItemId.LuckBooster,
             MiscItemId.Lushlilac,
@@ -2109,7 +2115,7 @@ class TestSkyblockProfile {
             MiscItemId.AllInAloe,
             MiscItemId.AquamasterX,
             MiscItemId.Ashwreath,
-            MiscItemId.AxePreview,
+            DisplayItemId.AxePreview,
             KnownPetItem.BarrelOfRiches,
             ToolItemId.ArchaicSpade,
             WeaponItemId.BasicChickenAxe,
@@ -2196,7 +2202,7 @@ class TestSkyblockProfile {
             MiscItemId.Fleshtrap,
             MiscItemId.ForagingFortuneBoosterUncommon,
             MiscItemId.ForagingWisdomBoosterUncommon,
-            MiscItemId.FrogsSpiritScroll,
+            KnownAbilityScrollId.FrogsSpiritScroll,
             ReforgeStoneId.ExtremelyMildAdhesive,
             AccessoryItemId.GratitudeRing,
             AccessoryItemId.GratitudeTalisman,

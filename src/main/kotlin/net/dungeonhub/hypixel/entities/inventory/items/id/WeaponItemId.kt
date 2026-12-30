@@ -6,6 +6,12 @@ import net.dungeonhub.hypixel.entities.inventory.items.special.*
 enum class WeaponItemId(override val apiName: String, override val itemClass: ((SkyblockItem) -> SkyblockItem)) :
     KnownSkyblockItemId {
     AdaptiveBlade("STONE_BLADE", { Sword(it.raw) }),
+    AdvancedChickenAxe("CHICKEN_AXE", { JakeShopAxe(it.raw) }),
+    AdvancedCowAxe("COW_AXE", { JakeShopAxe(it.raw) }),
+    AdvancedMushroomCowAxe("MUSHROOM_COW_AXE", { JakeShopAxe(it.raw) }),
+    AdvancedPigAxe("PIG_AXE", { JakeShopAxe(it.raw) }),
+    AdvancedRabbitAxe("RABBIT_AXE", { JakeShopAxe(it.raw) }),
+    AdvancedSheepAxe("SHEEP_AXE", { JakeShopAxe(it.raw) }),
     AntiSentientPickaxe("ANTI_SENTIENT_PICKAXE", { Sword(it.raw) }),
     Arack("ARACK", { Sword(it.raw) }),
     ArtisanalShortbow("ARTISANAL_SHORTBOW", { Bow(it.raw) }),
@@ -44,7 +50,6 @@ enum class WeaponItemId(override val apiName: String, override val itemClass: ((
     DiamondSword("DIAMOND_SWORD", { Sword(it.raw) }),
     DragonShortbow("DRAGON_SHORTBOW", { Bow(it.raw) }),
     DreadlordSword("CRYPT_DREADLORD_SWORD", { Sword(it.raw) }),
-    Dungeonbreaker("DUNGEONBREAKER", { Sword(it.raw) }),
     EarthShard("EARTH_SHARD", { Sword(it.raw) }),
     EdibleMace("EDIBLE_MACE", { Sword(it.raw) }),
     EmberRod("EMBER_ROD", { Sword(it.raw) }),

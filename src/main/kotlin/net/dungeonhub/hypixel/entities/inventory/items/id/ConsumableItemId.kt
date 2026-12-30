@@ -47,6 +47,7 @@ enum class ConsumableItemId(override val apiName: String, override val itemClass
     HephaestusLuckyDip("HEPHAESTUS_LUCKY_DIP"),
     HotBait("HOT_BAIT"),
     HotspotBait("HOTSPOT_BAIT"),
+    HuntingToolkit("HUNTING_TOOLKIT"),
     IceBait("ICE_BAIT"),
     IsopodHusk("ISOPOD_HUSK"),
     JumboPotOfHoneycomb("JUMBO_POT_OF_HONEYCOMB"),

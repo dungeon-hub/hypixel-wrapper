@@ -8,6 +8,7 @@ enum class KnownAbilityScrollId(
 ) : KnownSkyblockItemId, AbilityScrollId {
     AmberPowerScroll("AMBER_POWER_SCROLL"),
     AmethystPowerScroll("AMETHYST_POWER_SCROLL"),
+    FrogsSpiritScroll("FROGS_SPIRIT_SCROLL"),
     JadePowerScroll("JADE_POWER_SCROLL"),
     JasperPowerScroll("JASPER_POWER_SCROLL"),
     OpalPowerScroll("OPAL_POWER_SCROLL"),
