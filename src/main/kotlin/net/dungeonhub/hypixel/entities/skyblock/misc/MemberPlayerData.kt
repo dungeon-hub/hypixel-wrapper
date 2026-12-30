@@ -24,10 +24,26 @@ class MemberPlayerData(
                 ?.filter { !it.key.cosmetic }
         }
 
+    fun calculateLevel(skill: KnownSkill, experience: Double): Int {
+        if (skill == KnownSkill.Foraging) {
+            // TODO change once the API value was fixed
+            val additionalCap = (additionalExperience?.get(AdditionalSkillData.ForagingExtraLevelCap)?.toInt() ?: 0)
+            val levelCap = if (additionalCap == 4) {
+                skill.maxLevel
+            } else {
+                skill.baseMaxLevel + additionalCap
+            }
+
+            return skill.calculateLevel(experience, levelCap)
+        }
+
+        return skill.calculateLevel(experience)
+    }
+
     val skillAverage: Double
         get() {
             return BigDecimal(
-                nonCosmeticExperience?.mapValues { it.key.calculateLevel(it.value) }?.values?.average() ?: 0.0
+                nonCosmeticExperience?.mapValues { calculateLevel(it.key, it.value) }?.values?.average() ?: 0.0
             ).setScale(2, RoundingMode.HALF_UP).toDouble()
         }
 

@@ -62,11 +62,11 @@ enum class KnownSkill(
         97972425,
         104672425,
         111672425
-    ), val cosmetic: Boolean = false
+    ), val cosmetic: Boolean = false, val baseMaxLevel: Int = maxLevel
 ) : Skill {
     Combat("SKILL_COMBAT", 60),
     Carpentry("SKILL_CARPENTRY", 50),
-    Foraging("SKILL_FORAGING", 54),
+    Foraging("SKILL_FORAGING", 57, baseMaxLevel = 50),
     Taming("SKILL_TAMING", 60),
     Enchanting("SKILL_ENCHANTING", 60),
     Farming("SKILL_FARMING", 60),
@@ -153,14 +153,16 @@ enum class KnownSkill(
         Dungeoneering("SKILL_DUNGEONEERING");
     }
 
-    fun calculateLevel(experience: Double): Int {
+    fun calculateLevel(experience: Double, levelCap: Int = maxLevel): Int {
+        val effectiveLevelCap = levelCap.coerceIn(0, maxLevel)
+
         for (i in requiredExperience.indices) {
-            if (i > maxLevel) return maxLevel
+            if (i > effectiveLevelCap) return effectiveLevelCap
 
             if (requiredExperience[i] > (experience)) return i
         }
 
-        return maxLevel
+        return effectiveLevelCap
     }
 
     class UnknownSkill(override val apiName: String) : Skill

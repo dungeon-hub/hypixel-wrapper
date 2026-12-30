@@ -12,9 +12,11 @@ import net.dungeonhub.hypixel.entities.inventory.items.*
 import net.dungeonhub.hypixel.entities.inventory.items.id.*
 import net.dungeonhub.hypixel.entities.inventory.items.special.*
 import net.dungeonhub.hypixel.entities.skyblock.*
+import net.dungeonhub.hypixel.entities.skyblock.KnownSkill.AdditionalSkillData
 import net.dungeonhub.hypixel.entities.skyblock.currencies.KnownCurrencyTypes
 import net.dungeonhub.hypixel.entities.skyblock.currencies.KnownEssenceType
 import net.dungeonhub.hypixel.entities.skyblock.dungeon.KnownDungeonType
+import net.dungeonhub.hypixel.entities.skyblock.misc.MemberPlayerData
 import net.dungeonhub.hypixel.entities.skyblock.misc.ProfileGameMode
 import net.dungeonhub.hypixel.entities.skyblock.misc.fromSkyblockTime
 import net.dungeonhub.hypixel.entities.skyblock.pet.KnownPetType
@@ -183,7 +185,7 @@ class TestSkyblockProfile {
 
                             val skill = skillExperience.key as KnownSkill
 
-                            val level = skill.calculateLevel(skillExperience.value)
+                            val level = member.playerData.calculateLevel(skill, skillExperience.value)
 
                             assertEquals(levels[skill], level)
                         }
@@ -199,6 +201,66 @@ class TestSkyblockProfile {
 
         assertTrue(checkHappened)
     }
+
+    @Test
+    fun testForagingLevelCap() {
+        val experience = mutableMapOf<Skill, Double>(KnownSkill.Foraging to Double.MAX_VALUE)
+
+        val defaultCap = MemberPlayerData(experience, null, null)
+        assertEquals(50, defaultCap.calculateLevel(KnownSkill.Foraging, Double.MAX_VALUE))
+        assertEquals(50.0, defaultCap.skillAverage)
+
+        val increasedCap = MemberPlayerData(
+            experience,
+            null,
+            null,
+            mutableMapOf(AdditionalSkillData.ForagingExtraLevelCap to 2.0)
+        )
+        assertEquals(52, increasedCap.calculateLevel(KnownSkill.Foraging, Double.MAX_VALUE))
+        assertEquals(52.0, increasedCap.skillAverage)
+
+        val excessiveCap = MemberPlayerData(
+            experience,
+            null,
+            null,
+            mutableMapOf(AdditionalSkillData.ForagingExtraLevelCap to 100.0)
+        )
+        assertEquals(KnownSkill.Foraging.maxLevel, excessiveCap.calculateLevel(KnownSkill.Foraging, Double.MAX_VALUE))
+        assertEquals(KnownSkill.Foraging.maxLevel.toDouble(), excessiveCap.skillAverage)
+    }
+
+    // TODO: Re-enable these real-profile checks once the API reports correct Foraging cap data.
+    // @Test
+    // fun testRealProfileForagingLevels() {
+    //     val queries = listOf(
+    //         Triple(
+    //             "91821440-2b71-4cdb-8364-611c3e435e4b.json",
+    //             "a43758cc-5e08-4959-ba43-4cf1fc656c29",
+    //             "91821440-2b71-4cdb-8364-611c3e435e4b"
+    //         ) to 57,
+    //         Triple(
+    //             "39642ffc-a7fb-4d24-a1d4-916f4cad1d98.json",
+    //             "529bddd9-3d7a-4277-9fe7-4e6aae86813d",
+    //             "39642ffc-a7fb-4d24-a1d4-916f4cad1d98"
+    //         ) to 56,
+    //         Triple(
+    //             "39642ffc-a7fb-4d24-a1d4-916f4cad1d98.json",
+    //             "529bddd9-3d7a-4277-9fe7-4e6aae86813d",
+    //             "a210a5e3-3483-48b1-b410-34bece86d0a1"
+    //         ) to 54
+    //     )
+    //
+    //     for ((query, expectedLevel) in queries) {
+    //         val (file, profileId, memberId) = query
+    //         val profiles = GsonProvider.gson.fromJson(TestHelper.readFile("full-profiles/$file"), JsonArray::class.java)
+    //             .map { it.toSkyblockProfile() }
+    //         val member = profiles.first { it.profileId == UUID.fromString(profileId) }
+    //             .getCurrentMember(UUID.fromString(memberId))!!
+    //         val experience = member.playerData.experience!![KnownSkill.Foraging]!!
+    //
+    //         assertEquals(expectedLevel, member.playerData.calculateLevel(KnownSkill.Foraging, experience))
+    //     }
+    // }
 
     @Test
     fun testMagicalPower() {
@@ -456,6 +518,10 @@ class TestSkyblockProfile {
 
                 if (item is CatacombsGobbler) {
                     assertDoesNotThrow { item.gobblerRarity }
+                }
+
+                if (item is RiftEquipment) {
+                    assertDoesNotThrow { item.riftTimecharms }
                 }
 
                 if (item is FishingTool) {
@@ -2377,6 +2443,8 @@ class TestSkyblockProfile {
             KnownPetItem.WindingIvy,
             ReforgeStoneId.WatermensEncyclopedia,
             WandItemId.WolfRepellent,
+            CosmeticItemId.ThunderBikerBlack,
+            CosmeticItemId.ThunderBikerTeal,
         )
     }
 }
