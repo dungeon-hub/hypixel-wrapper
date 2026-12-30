@@ -118,6 +118,8 @@ class TestUnknownTypeInventory {
                 is BasketOfSeeds -> queue.addAll(item.content)
                 is NetherWartPouch -> queue.addAll(item.content)
                 is NewYearCakeBag -> queue.addAll(item.newYearCakeBagData)
+                is BuildersWand -> queue.addAll(item.buildersWandData)
+                is BuildersRuler -> queue.addAll(item.buildersRulerData)
             }
         }
         return result
