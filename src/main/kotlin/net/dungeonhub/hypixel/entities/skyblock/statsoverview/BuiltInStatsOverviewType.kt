@@ -4,7 +4,6 @@ import net.dungeonhub.hypixel.entities.inventory.items.Enchantment
 import net.dungeonhub.hypixel.entities.inventory.items.KnownEnchantment
 import net.dungeonhub.hypixel.entities.inventory.items.SkyblockItem
 import net.dungeonhub.hypixel.entities.inventory.items.id.KnownPetItem
-import net.dungeonhub.hypixel.entities.inventory.items.id.WeaponItemId
 import net.dungeonhub.hypixel.entities.inventory.items.special.Terminator
 import net.dungeonhub.hypixel.entities.inventory.items.special.WitherBlade
 import net.dungeonhub.hypixel.entities.skyblock.CurrentMember
@@ -49,7 +48,7 @@ enum class BuiltInStatsOverviewType(override val value: (profile: SkyblockProfil
         val terminator: List<Terminator> =
             profileMember.inventory?.allItems?.flatMap { inventory -> inventory.items }
                 ?.mapNotNull { item -> item as? SkyblockItem }?.filter { item ->
-                    return@filter item.id == WeaponItemId.Terminator
+                    return@filter item.id.apiName == "TERMINATOR"
                 }?.filterIsInstance<Terminator>() ?: emptyList()
 
         if (terminator.isEmpty()) {
