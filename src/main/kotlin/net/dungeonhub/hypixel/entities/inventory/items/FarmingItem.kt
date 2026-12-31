@@ -4,8 +4,8 @@ interface FarmingItem : SkyblockItemFactory {
     val farmedCultivating: Int?
         get() = extraAttributes.getInt("farmed_cultivating", -1).takeIf { it != -1 }
 
-    val farmedCrops: Int?
-        get() = extraAttributes.getInt("mined_crops", -1).takeIf { it != -1 }
+    val farmedCrops: Long?
+        get() = extraAttributes.getLong("mined_crops", -1L).takeIf { it != -1L }
 
     val farmingForDummies: Int
         get() = extraAttributes.getInt("farming_for_dummies_count", 0)
