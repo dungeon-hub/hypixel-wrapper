@@ -757,10 +757,18 @@ class TestSkyblockProfile {
             loadouts.isNotEmpty()
         }
         assertTrue("Expected at least one parsed loadout armor set with items") {
-            loadouts.any { loadout -> loadout.armor.values.any { set -> set.allItems.isNotEmpty() } }
+            loadouts.any { loadout ->
+                loadout.armor.values.any { set ->
+                    set.allItems.any { content -> content.items.any { it != null } }
+                }
+            }
         }
         assertTrue("Expected at least one parsed loadout equipment set with items") {
-            loadouts.any { loadout -> loadout.equipment.values.any { set -> set.allItems.isNotEmpty() } }
+            loadouts.any { loadout ->
+                loadout.equipment.values.any { set ->
+                    set.allItems.any { content -> content.items.any { it != null } }
+                }
+            }
         }
         assertTrue("Expected at least one named loadout") { loadouts.any { it.loadouts.isNotEmpty() } }
         assertTrue("Expected at least one equipped armor set index") { loadouts.any { it.equippedArmorSet != null } }
