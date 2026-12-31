@@ -546,7 +546,11 @@ class TestSkyblockProfile {
                 }
 
                 if (item is CatacombsGobbler) {
-                    assertDoesNotThrow { item.gobblerRarity }
+                    val gobbler = item.extraAttributes.getCompound("gobbler")
+                    when {
+                        gobbler == null -> assertNull(item.gobblerRarity)
+                        gobbler.getInt("rarity", -1) == 4 -> assertEquals(SkyblockRarity.Epic, item.gobblerRarity)
+                    }
                 }
 
                 if (item is RiftEquipment) {
