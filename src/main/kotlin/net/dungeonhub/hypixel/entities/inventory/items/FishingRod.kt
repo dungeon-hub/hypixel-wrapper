@@ -12,4 +12,7 @@ open class FishingRod(raw: NBTCompound) : Gear(raw), FishingTool, ItemWithHotPot
 
     val sinker: AppliedRodPart?
         get() = extraAttributes.getCompound("sinker")?.toRodPart()
+
+    val wetBookCount: Int?
+        get() = extraAttributes.getInt("wet_book_count", -1).takeIf { it != -1 }
 }

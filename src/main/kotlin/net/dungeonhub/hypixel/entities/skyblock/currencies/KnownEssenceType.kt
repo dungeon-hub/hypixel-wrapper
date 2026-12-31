@@ -8,7 +8,8 @@ enum class KnownEssenceType(override val apiName: String, val displayName: Strin
     Spider("SPIDER", "Spider"),
     Gold("GOLD", "Gold"),
     Ice("ICE", "Ice"),
-    Crimson("CRIMSON", "Crimson");
+    Crimson("CRIMSON", "Crimson"),
+    Safari("SAFARI", "Safari");
 
     class UnknownEssenceType(override val apiName: String) : EssenceType
 

@@ -10,7 +10,7 @@ class AppliedRodPart(val part: RodPartId, val uuid: UUID?, val donatedMuseum: Bo
     companion object {
         fun NBTCompound.toRodPart(): AppliedRodPart {
             return AppliedRodPart(
-                getString("part").let { KnownRodPartId.fromApiName(it) },
+                getString("part").let { KnownRodPartId.fromApiName(it.uppercase()) },
                 getString("uuid")?.toUUID(),
                 getInt("donated_museum", 0) == 1
             )

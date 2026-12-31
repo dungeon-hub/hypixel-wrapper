@@ -1,6 +1,8 @@
 package net.dungeonhub
 
 import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import me.nullicorn.nedit.type.NBTCompound
 import net.dungeonhub.hypixel.client.CacheApiClient
 import net.dungeonhub.hypixel.client.RestApiClient
 import net.dungeonhub.hypixel.client.responses.Unavailable
@@ -12,9 +14,11 @@ import net.dungeonhub.hypixel.entities.inventory.items.*
 import net.dungeonhub.hypixel.entities.inventory.items.id.*
 import net.dungeonhub.hypixel.entities.inventory.items.special.*
 import net.dungeonhub.hypixel.entities.skyblock.*
+import net.dungeonhub.hypixel.entities.skyblock.KnownSkill.AdditionalSkillData
 import net.dungeonhub.hypixel.entities.skyblock.currencies.KnownCurrencyTypes
 import net.dungeonhub.hypixel.entities.skyblock.currencies.KnownEssenceType
 import net.dungeonhub.hypixel.entities.skyblock.dungeon.KnownDungeonType
+import net.dungeonhub.hypixel.entities.skyblock.misc.MemberPlayerData
 import net.dungeonhub.hypixel.entities.skyblock.misc.ProfileGameMode
 import net.dungeonhub.hypixel.entities.skyblock.misc.fromSkyblockTime
 import net.dungeonhub.hypixel.entities.skyblock.pet.KnownPetType
@@ -183,7 +187,7 @@ class TestSkyblockProfile {
 
                             val skill = skillExperience.key as KnownSkill
 
-                            val level = skill.calculateLevel(skillExperience.value)
+                            val level = member.playerData.calculateLevel(skill, skillExperience.value)
 
                             assertEquals(levels[skill], level)
                         }
@@ -199,6 +203,84 @@ class TestSkyblockProfile {
 
         assertTrue(checkHappened)
     }
+
+    @Test
+    fun testForagingLevelCap() {
+        val experience = mutableMapOf<Skill, Double>(KnownSkill.Foraging to Double.MAX_VALUE)
+
+        val defaultCap = MemberPlayerData(experience, null, null)
+        assertEquals(50, defaultCap.calculateLevel(KnownSkill.Foraging, Double.MAX_VALUE))
+        assertEquals(50.0, defaultCap.skillAverage)
+
+        val member = GsonProvider.gson.fromJson(
+            """
+                {
+                  "39642ffca7fb4d24a1d4916f4cad1d98": {
+                    "profile": {},
+                    "player_data": {
+                      "experience": {
+                        "SKILL_FORAGING": 1000000000,
+                        "SKILL_FORAGING_extra_level_cap": 2
+                      }
+                    }
+                  }
+                }
+            """.trimIndent(),
+            JsonObject::class.java
+        ).loadProfileMembers().single() as CurrentMember
+        val playerData = member.playerData
+        val parsedExperience = playerData.experience!!
+
+        assertEquals(2.0, playerData.additionalExperience?.get(AdditionalSkillData.ForagingExtraLevelCap))
+        assertFalse(parsedExperience.containsKey(AdditionalSkillData.ForagingExtraLevelCap))
+
+        val foragingExperience = parsedExperience.getValue(KnownSkill.Foraging)
+        assertEquals(1_000_000_000.0, foragingExperience)
+        assertEquals(52, playerData.calculateLevel(KnownSkill.Foraging, foragingExperience))
+        assertEquals(52.0, playerData.skillAverage)
+
+        val excessiveCap = MemberPlayerData(
+            experience,
+            null,
+            null,
+            mutableMapOf(AdditionalSkillData.ForagingExtraLevelCap to 100.0)
+        )
+        assertEquals(KnownSkill.Foraging.maxLevel, excessiveCap.calculateLevel(KnownSkill.Foraging, Double.MAX_VALUE))
+        assertEquals(KnownSkill.Foraging.maxLevel.toDouble(), excessiveCap.skillAverage)
+    }
+
+    // TODO: Re-enable these real-profile checks once the API reports correct Foraging cap data.
+    // @Test
+    // fun testRealProfileForagingLevels() {
+    //     val queries = listOf(
+    //         Triple(
+    //             "91821440-2b71-4cdb-8364-611c3e435e4b.json",
+    //             "a43758cc-5e08-4959-ba43-4cf1fc656c29",
+    //             "91821440-2b71-4cdb-8364-611c3e435e4b"
+    //         ) to 57,
+    //         Triple(
+    //             "39642ffc-a7fb-4d24-a1d4-916f4cad1d98.json",
+    //             "529bddd9-3d7a-4277-9fe7-4e6aae86813d",
+    //             "39642ffc-a7fb-4d24-a1d4-916f4cad1d98"
+    //         ) to 56,
+    //         Triple(
+    //             "39642ffc-a7fb-4d24-a1d4-916f4cad1d98.json",
+    //             "529bddd9-3d7a-4277-9fe7-4e6aae86813d",
+    //             "a210a5e3-3483-48b1-b410-34bece86d0a1"
+    //         ) to 54
+    //     )
+    //
+    //     for ((query, expectedLevel) in queries) {
+    //         val (file, profileId, memberId) = query
+    //         val profiles = GsonProvider.gson.fromJson(TestHelper.readFile("full-profiles/$file"), JsonArray::class.java)
+    //             .map { it.toSkyblockProfile() }
+    //         val member = profiles.first { it.profileId == UUID.fromString(profileId) }
+    //             .getCurrentMember(UUID.fromString(memberId))!!
+    //         val experience = member.playerData.experience!![KnownSkill.Foraging]!!
+    //
+    //         assertEquals(expectedLevel, member.playerData.calculateLevel(KnownSkill.Foraging, experience))
+    //     }
+    // }
 
     @Test
     fun testMagicalPower() {
@@ -281,6 +363,8 @@ class TestSkyblockProfile {
                             inventory.backpackContents.values.forEach { checkItems(it.items.filterNotNull()) }
                             checkItems(inventory.wardrobeContents?.items?.filterNotNull() ?: emptyList())
                         }
+
+                        member.loadout?.allItems?.forEach { checkItems(it.items.filterNotNull()) }
                     }
                 }
             }
@@ -294,6 +378,23 @@ class TestSkyblockProfile {
     }
 
     fun checkItems(items: List<ItemStack>) {
+        fun checkDrillPart(item: Drill, primaryKey: String, fallbackKey: String, actual: SkyblockItemId?) {
+            val expectedId = listOf(primaryKey, fallbackKey).firstNotNullOfOrNull { key ->
+                when (val value = item.extraAttributes[key]) {
+                    is NBTCompound -> value.getString("id")
+                    is String -> value
+                    else -> null
+                }
+            }
+
+            if (expectedId == null) {
+                assertNull(actual)
+            } else {
+                assertEquals(expectedId.uppercase(), actual?.apiName)
+                assertIs<DrillPartId>(actual)
+            }
+        }
+
         for (item in items) {
             assertNotNull(item.tag)
             assertNotNull(item.name)
@@ -313,6 +414,7 @@ class TestSkyblockProfile {
                 if (item is Gear) {
                     assertTrue(item.runes.isEmpty() || item.runes.size == 1)
                     assertDoesNotThrow { item.dungeonSkillRequirement }
+                    assertDoesNotThrow { item.boosterTiers }
                 }
 
                 if (item is ItemWithGems) {
@@ -341,8 +443,12 @@ class TestSkyblockProfile {
 
                 if (item is WitherBlade) {
                     assertNotNull(item.abilityScrolls)
+                } else if (item is HelixArmor) {
+                    assertNotNull(item.abilityScrolls)
                 } else {
-                    assertTrue { !item.extraAttributes.contains("ability_scroll") }
+                    assertTrue("Item ${item.id.apiName} has ability_scroll, but the wrapper doesn't acknowledge that!") {
+                        !item.extraAttributes.contains("ability_scroll")
+                    }
                 }
 
                 if (item is ItemWithAttributes) {
@@ -425,17 +531,9 @@ class TestSkyblockProfile {
                 }
 
                 if (item is Drill) {
-                    assertDoesNotThrow { item.upgradeModule }
-                    assertIsNot<UnknownSkyblockItemId>(item.upgradeModule)
-                    if (item.upgradeModule != null) assertIs<DrillPartId>(item.upgradeModule)
-
-                    assertDoesNotThrow { item.engine }
-                    assertIsNot<UnknownSkyblockItemId>(item.engine)
-                    if (item.engine != null) assertIs<DrillPartId>(item.engine)
-
-                    assertDoesNotThrow { item.fuelTank }
-                    assertIsNot<UnknownSkyblockItemId>(item.fuelTank)
-                    if (item.fuelTank != null) assertIs<DrillPartId>(item.fuelTank)
+                    checkDrillPart(item, "drill_part_upgrade_module", "upgrade_module", item.upgradeModule)
+                    checkDrillPart(item, "drill_part_engine", "engine", item.engine)
+                    checkDrillPart(item, "drill_part_fuel_tank", "fuel_tank", item.fuelTank)
                 }
 
                 if (item is Sprayonator) {
@@ -445,6 +543,18 @@ class TestSkyblockProfile {
 
                 if (item is KuudraTeethPlaque) {
                     assertDoesNotThrow { item.rarity }
+                }
+
+                if (item is CatacombsGobbler) {
+                    val gobbler = item.extraAttributes.getCompound("gobbler")
+                    when {
+                        gobbler == null -> assertNull(item.gobblerRarity)
+                        gobbler.getInt("rarity", -1) == 4 -> assertEquals(SkyblockRarity.Epic, item.gobblerRarity)
+                    }
+                }
+
+                if (item is RiftEquipment) {
+                    assertDoesNotThrow { item.riftTimecharms }
                 }
 
                 if (item is FishingTool) {
@@ -642,6 +752,33 @@ class TestSkyblockProfile {
     }
 
     @Test
+    fun testLoadoutParsing() {
+        val loadouts = TestHelper.readAllSkyblockProfiles().toList().flatten()
+            .flatMap { it.currentMembers }
+            .mapNotNull { it.loadout }
+
+        assertTrue("Expected at least one member with loadout data in the test profiles") {
+            loadouts.isNotEmpty()
+        }
+        assertTrue("Expected at least one parsed loadout armor set with items") {
+            loadouts.any { loadout ->
+                loadout.armor.values.any { set ->
+                    set.allItems.any { content -> content.items.any { it != null } }
+                }
+            }
+        }
+        assertTrue("Expected at least one parsed loadout equipment set with items") {
+            loadouts.any { loadout ->
+                loadout.equipment.values.any { set ->
+                    set.allItems.any { content -> content.items.any { it != null } }
+                }
+            }
+        }
+        assertTrue("Expected at least one named loadout") { loadouts.any { it.loadouts.isNotEmpty() } }
+        assertTrue("Expected at least one equipped armor set index") { loadouts.any { it.equippedArmorSet != null } }
+    }
+
+    @Test
     fun testAllPetsInTestData() {
         TestHelper.runParallel {
             val allPetTypes = TestHelper.readAllSkyblockProfiles().parallel().flatMap { profiles ->
@@ -794,21 +931,26 @@ class TestSkyblockProfile {
     fun testBingoRankCalculation() {
         val bingoRanks = mapOf(
             UUID.fromString("c932b869-d479-4471-a36d-4ec6c1ef1fa2") to SkyblockRarity.Legendary,
-            UUID.fromString("39642ffc-a7fb-4d24-a1d4-916f4cad1d98") to SkyblockRarity.Legendary,
             UUID.fromString("92d940ad-10e8-4d9d-a795-adcf5fd6b0c6") to SkyblockRarity.Legendary,
             UUID.fromString("0425ae3e-3be4-4761-81e0-45be04ad2606") to SkyblockRarity.Uncommon,
-            UUID.fromString("91821440-2b71-4cdb-8364-611c3e435e4b") to SkyblockRarity.Epic,
+            UUID.fromString("48126a72-f7cf-4fc7-b906-b31c991ce589") to SkyblockRarity.Legendary,
+            // TODO: Re-enable this check once a bingo profile is available in the test data again (expected Legendary)
+            // UUID.fromString("39642ffc-a7fb-4d24-a1d4-916f4cad1d98") to SkyblockRarity.Legendary,
         )
+        val seenOwners = Collections.synchronizedSet(mutableSetOf<UUID>())
 
         TestHelper.runParallel {
             TestHelper.readAllSkyblockProfileObjects().forEach {
                 assertDoesNotThrow { it.bingoRank }
 
                 if (bingoRanks.containsKey(it.owner)) {
+                    seenOwners.add(it.owner)
                     assertEquals(bingoRanks[it.owner], it.bingoRank)
                 }
             }
         }
+
+        assertEquals(bingoRanks.keys, seenOwners, "Some expected owners were not found in the test data")
     }
 
     companion object {
@@ -1027,7 +1169,7 @@ class TestSkyblockProfile {
             AdminItemId.YellowSheepSkin,
             AdminItemId.BlueSheepSkin,
             AdminItemId.MagentaSheepSkin,
-            AdminItemId.GraySheepSkin,
+            KnownPetSkinId.GraySheepSkin,
             AdminItemId.EmptySodaCan,
             AdminItemId.RingOfSpace,
             AdminItemId.ArtifactOfSpace,
@@ -1187,7 +1329,6 @@ class TestSkyblockProfile {
             KnownPetItem.MiningExpLegendary,
             KnownPetItem.FishingExpLegendary,
             KnownPetItem.CombatExpLegendary,
-            KnownPetItem.ForagingExpRare,
             KnownPetItem.ForagingExpLegendary,
             KnownPetItem.AllSkillsExpUncommon,
             KnownPetItem.AllSkillsExpRare,
@@ -1245,7 +1386,6 @@ class TestSkyblockProfile {
             MiscItemId.MegaJerryBox,
 
             // Fairly hard to find, might do at some point
-            ForgeableItemId.TungstenRegulator,
             ReforgeStoneId.BlackDiamond,
             ReforgeStoneId.FullJawFangingKit,
             ReforgeStoneId.PresumedGallonOfRedPaint,
@@ -1327,13 +1467,11 @@ class TestSkyblockProfile {
             MinionItemId.AcaciaMinion3,
             MinionItemId.AcaciaMinion5,
             MinionItemId.AcaciaMinion7,
-            MinionItemId.BirchMinion1,
             MinionItemId.BirchMinion3,
             MinionItemId.BlazeMinion3,
             MinionItemId.BlazeMinion4,
             MinionItemId.CactusMinion2,
             MinionItemId.CactusMinion5,
-            MinionItemId.CarrotMinion1,
             MinionItemId.CarrotMinion2,
             MinionItemId.CarrotMinion6,
             MinionItemId.CarrotMinion10,
@@ -1412,9 +1550,7 @@ class TestSkyblockProfile {
             MinionItemId.SlimeMinion2,
             MinionItemId.SnowMinion4,
             MinionItemId.SnowMinion6,
-            MinionItemId.SnowMinion10,
             MinionItemId.SpruceMinion5,
-            MinionItemId.SugarCaneMinion1,
             MinionItemId.SugarCaneMinion8,
             MinionItemId.TarantulaMinion8,
             MinionItemId.TarantulaMinion10,
@@ -1505,11 +1641,8 @@ class TestSkyblockProfile {
             KnownDyeId.FlameDye,
             KnownDyeId.FossilDye,
             KnownDyeId.JadeDye,
-            KnownDyeId.MatchaDye,
             KnownDyeId.MidnightDye,
-            KnownDyeId.PeltDye,
             KnownDyeId.PeriwinkleDye,
-            KnownDyeId.SangriaDye,
             MiscItemId.TravelScrollToDarkAuction,
             MiscItemId.TravelScrollToMushroomIsland,
             MiscItemId.TravelScrollToTheGoldMine,
@@ -1542,8 +1675,6 @@ class TestSkyblockProfile {
             AccessoryItemId.JunkTalisman,
             CosmeticItemId.BunnyCabinet,
             CosmeticItemId.BunnyTV,
-            CosmeticItemId.SpringBarnSkin,
-            MiscItemId.BronzeBowl,
             MiscItemId.BronzeShipEngine,
             MiscItemId.BronzeShipHelm,
             MiscItemId.BronzeShipHull,
@@ -1560,7 +1691,6 @@ class TestSkyblockProfile {
             KnownRodPartId.FestiveSinker,
             KnownRodPartId.PrismarineSinker,
             KnownRodPartId.TitanLine,
-            MiscItemId.HalfEatenMushroom,
             MiscItemId.TitanoboaShed,
             MiscItemId.BayouWaterOrb,
             MiscItemId.HotspotWaterOrb,
@@ -1571,12 +1701,791 @@ class TestSkyblockProfile {
             MiscItemId.ChainOfTheEndTimes,
             MiscItemId.GoldBottleCap,
             MiscItemId.PortalToTheBackwaterBayou,
-            MiscItemId.TornCloth,
-            KnownDyeId.OasisDye,
-            KnownDyeId.SunsetDye,
             KnownPetSkinId.MyceliyumBurgerMooshroomCowSkin,
             KnownPetSkinId.HollowRockSkin,
-            KnownPetSkinId.IceFairySubzeroWispSkin
+            AccessoryItemId.EmperorRing,
+            AccessoryItemId.MediumFishBowl,
+            AccessoryItemId.MoongladeTalisman,
+            AccessoryItemId.PressureRing,
+            AccessoryItemId.PressureTalisman,
+            AccessoryItemId.RespirationRing,
+            AccessoryItemId.RespirationTalisman,
+            AccessoryItemId.SmallFishBowl,
+            AccessoryItemId.SoulCampfireTalisman10,
+            AccessoryItemId.SoulCampfireTalisman11,
+            AccessoryItemId.SoulCampfireTalisman12,
+            AccessoryItemId.SoulCampfireTalisman13,
+            AccessoryItemId.SoulCampfireTalisman14,
+            AccessoryItemId.SoulCampfireTalisman15,
+            AccessoryItemId.SoulCampfireTalisman16,
+            AccessoryItemId.SoulCampfireTalisman17,
+            AccessoryItemId.SoulCampfireTalisman18,
+            AccessoryItemId.SoulCampfireTalisman19,
+            AccessoryItemId.SoulCampfireTalisman2,
+            AccessoryItemId.SoulCampfireTalisman21,
+            AccessoryItemId.SoulCampfireTalisman22,
+            AccessoryItemId.SoulCampfireTalisman25,
+            AccessoryItemId.SoulCampfireTalisman26,
+            AccessoryItemId.SoulCampfireTalisman27,
+            AccessoryItemId.SoulCampfireTalisman28,
+            AccessoryItemId.SoulCampfireTalisman4,
+            AccessoryItemId.SoulCampfireTalisman5,
+            AccessoryItemId.SoulCampfireTalisman6,
+            AccessoryItemId.SoulCampfireTalisman7,
+            AccessoryItemId.SoulCampfireTalisman8,
+            AccessoryItemId.SoulCampfireTalisman9,
+            ArmorItemId.CanopyChestplate,
+            ConsumableItemId.WoodenBait,
+            CosmeticItemId.BeachsideResortBarnSkin,
+            CosmeticItemId.LovelyPicnicBarnSkin,
+            CosmeticItemId.PatioBench,
+            CosmeticItemId.PatioFirePit,
+            CosmeticItemId.PatioSideTable,
+            CosmeticItemId.PatioSofa,
+            CosmeticItemId.PatioStool,
+            CosmeticItemId.PinaCooladaBarnSkin,
+            CosmeticItemId.SixthAnniversaryBarnSkin,
+            DeployableItemId.MediumPocketBlackHole,
+            KnownPetItem.GiantFrogTreat,
+            KnownPetItem.LargeFrogTreat,
+            KnownPetItem.MediumFrogTreat,
+            KnownPetItem.SmallFrogTreat,
+            MiscItemId.BerryTheFish,
+            MiscItemId.BubblesOfAir,
+            MiscItemId.Candycomb,
+            MiscItemId.CritterBall,
+            MiscItemId.EnchantedTenderWood,
+            MiscItemId.EnchantedVinesap,
+            MiscItemId.ExaltedLushlilacBonbon,
+            MiscItemId.FightingBooster,
+            MiscItemId.Figstone,
+            MiscItemId.FishTheFish,
+            MiscItemId.Flexbone,
+            MiscItemId.Foraging2TravelScroll,
+            MiscItemId.ForagingFortuneBooster,
+            MiscItemId.HarpoonLauncher,
+            ConsumableItemId.HuntingToolkit,
+            MiscItemId.LargeScaffolding,
+            MiscItemId.LuckBooster,
+            MiscItemId.Lushlilac,
+            MiscItemId.LushlilacBonbon,
+            MiscItemId.MediumScaffolding,
+            MiscItemId.MurkwaterLochPortal,
+            MiscItemId.MurkwaterTravelScroll,
+            MiscItemId.Oceandy,
+            MiscItemId.PrimeLushlilacBonbon,
+            MiscItemId.RainbowFeather,
+            MiscItemId.SeaLumies,
+            MiscItemId.Shiniest,
+            MiscItemId.Syphoner,
+            MiscItemId.TinyScaffolding,
+            MiscItemId.WetBook,
+            MiscItemId.WetWater,
+            MiscItemId.WildBerry,
+            ReforgeStoneId.MangroveGem,
+            ReforgeStoneId.MoongladeJewel,
+            ToolItemId.ApexPraedator,
+            ToolItemId.CursusFerae,
+            ToolItemId.DecentAxe,
+            ToolItemId.FullTreeAxe,
+            ToolItemId.RetiaForta,
+            ToolItemId.RetiaMeliora,
+            ToolItemId.RetiaRobusta,
+            ToolItemId.RetiaSuprema,
+            ToolItemId.SweepAxe,
+            ToolItemId.TurboFishingNet,
+            ToolItemId.VenatorGenesis,
+            WeaponItemId.Tormentor,
+            KnownPetItem.HephaestusRelic,
+            KnownPetItem.HephaestusRemedies,
+            KnownPetItem.LotusCrown,
+            KnownRodPartId.TrophyLine,
+            KnownPetItem.UnalloyedSpeed,
+            KnownPetSkinId.IceFairySubzeroWispSkin,
+            MiscItemId.HelixLog,
+            MiscItemId.RarefinderGardenChip,
+            KnownPetSkinId.BabyJadeDragonSkin,
+            KnownPetSkinId.BurningHedgehogSkin,
+            KnownPetSkinId.ChickPinkChickenSkin,
+            KnownPetSkinId.PetalRoseDragonSkin,
+            ConsumableItemId.BowlOfFreshAir,
+            ConsumableItemId.BoxOfFishingBaitBasic,
+            ConsumableItemId.BoxOfFishingBaitCarrot,
+            ConsumableItemId.BoxOfFishingBaitCommon,
+            ConsumableItemId.BoxOfFishingBaitEpic,
+            ConsumableItemId.BoxOfFishingBaitFish,
+            ConsumableItemId.BoxOfFishingBaitIce,
+            CosmeticItemId.BalloonCart,
+            CosmeticItemId.BlackCatPlushie,
+            MinionItemId.AcaciaMinion12,
+            MinionItemId.BirchMinion12,
+            MiscItemId.AccessoryEnrichment,
+            MiscItemId.Aggourdian,
+            MiscItemId.AllInAloeFragment,
+            MiscItemId.AnomalyDetector,
+            MiscItemId.BagOfSeeds,
+            MiscItemId.Botroot,
+            MixinItemId.BlendedFishMixin,
+            MixinItemId.BlizzardBottle,
+            VanillaItemId.Barrier,
+            ConsumableItemId.BoxOfFishingBaitLegendary,
+            ConsumableItemId.BoxOfFishingBaitMythic,
+            ConsumableItemId.BoxOfFishingBaitRare,
+            ConsumableItemId.BoxOfFishingBaitSpooky,
+            ConsumableItemId.BoxOfFishingBaitUncommon,
+            ConsumableItemId.BoxOfFishingBaitWhale,
+            CosmeticItemId.BunnyPlush,
+            CosmeticItemId.CarrotBed,
+            CosmeticItemId.CarrotBedsideTable,
+            CosmeticItemId.CarrotBench,
+            CosmeticItemId.CarrotTable,
+            MiscItemId.BreadBowl,
+            MiscItemId.BrittlePowder,
+            MiscItemId.BuzzybeesFantabulousDiscoDestination,
+            MiscItemId.CactusFlower,
+            MiscItemId.CagedWisp,
+            MiscItemId.CaneKnot,
+            MiscItemId.CarrotZest,
+            MiscItemId.EmptyCarrotColoredVinylSet,
+            MiscItemId.FrogspawnBucket,
+            CollectionItemId.CompactedMoonflower,
+            CollectionItemId.CompactedSunflower,
+            CollectionItemId.CompactedWildRose,
+            CollectionItemId.CondensedLilyPad,
+            MinionItemId.CodGenerator1,
+            MinionItemId.CodGenerator10,
+            MinionItemId.CodGenerator11,
+            MinionItemId.CodGenerator2,
+            MinionItemId.CodGenerator3,
+            MinionItemId.CodGenerator4,
+            MinionItemId.CodGenerator5,
+            MinionItemId.CodGenerator6,
+            MinionItemId.CodGenerator7,
+            MinionItemId.CodGenerator8,
+            MinionItemId.CodGenerator9,
+            MiscItemId.CocoaNet,
+            MiscItemId.CommemorativeMasonJar,
+            MiscItemId.ConsolePanel,
+            MixinItemId.CelestialMasonJar,
+            VanillaItemId.BlockOfCopper,
+            MinionItemId.CopperGenerator1,
+            MinionItemId.CopperGenerator2,
+            MinionItemId.CopperGenerator3,
+            MinionItemId.CopperGenerator4,
+            MinionItemId.CopperGenerator5,
+            MinionItemId.CopperGenerator6,
+            MinionItemId.CopperGenerator7,
+            MinionItemId.CopperGenerator8,
+            MinionItemId.CopperGenerator9,
+            MinionItemId.CopperGenerator10,
+            MinionItemId.CopperGenerator11,
+            MinionItemId.DarkOakMinion12,
+            MiscItemId.Cornucopia,
+            MiscItemId.CornucopiaCrystal,
+            MiscItemId.CrunchyBug,
+            MiscItemId.CrystalizedMoonlight,
+            MiscItemId.Dayswitch,
+            MiscItemId.DeadPlant,
+            VanillaItemId.CopperIngot,
+            VanillaItemId.CopperOre,
+            CollectionItemId.EnchantedCookedPufferfish,
+            CollectionItemId.EnchantedCookedRabbit,
+            CollectionItemId.EnchantedCookedTropicalFish,
+            CollectionItemId.EnchantedCopperBlock,
+            CollectionItemId.EnchantedCopperIngot,
+            CollectionItemId.EnchantedGlass,
+            CollectionItemId.EnchantedHelixLog,
+            CollectionItemId.EnchantedHoneycombBlock,
+            CollectionItemId.EnchantedInkPuddle,
+            CollectionItemId.EnchantedMoonflower,
+            CollectionItemId.EnchantedRubyVeilshroom,
+            ConsumableItemId.DivineGift,
+            ConsumableItemId.DragonEggInABox,
+            CosmeticItemId.Dollhouse,
+            MiscItemId.Deepfries,
+            MiscItemId.DesignerCoffeeBeans,
+            MiscItemId.DirtyFingernails,
+            MiscItemId.DistantEcho,
+            MiscItemId.EnchantedBookBundleIceCold,
+            MiscItemId.EnchantedBookBundlePower,
+            CollectionItemId.EnchantedSunflower,
+            CollectionItemId.EnchantedWildRose,
+            ConsumableItemId.FarmingToolkit,
+            ConsumableItemId.FesteringMaggot,
+            ConsumableItemId.FilledRosewaterFlask,
+            ConsumableItemId.FinnsFocaccia,
+            CosmeticItemId.EpochCakeExpired,
+            CosmeticItemId.EpochCakeHephaestus,
+            CosmeticItemId.EpochCakeSevenSeas,
+            MiscItemId.EnchantedTurboGourd,
+            MiscItemId.EndstoneIdol,
+            MiscItemId.EtherealVine,
+            MiscItemId.EverRegeneratingHeart,
+            MiscItemId.FactionRabbit,
+            MiscItemId.Feastfungus,
+            MiscItemId.FireInABottle,
+            MiscItemId.FlavorPackedFish,
+            MiscItemId.FloralGelatin,
+            MiscItemId.ForestsFavor,
+            MiscItemId.FragrancedBrownMushroomPaste,
+            MiscItemId.Frogcoin,
+            MiscItemId.FrogLegs,
+            MiscItemId.FrozenScute,
+            MiscItemId.FunnyBone,
+            MiscItemId.GelatinousGloop,
+            MiscItemId.GiantAndesiteChunk,
+            MiscItemId.GiantCopperEngine,
+            MiscItemId.GiantHoneyDipper,
+            MiscItemId.GiantIronEngine,
+            MiscItemId.GiantPigEar,
+            MiscItemId.AcaciaMinionXIIUpgradeStone,
+            MiscItemId.BirchMinionXIIUpgradeStone,
+            MiscItemId.DarkOakMinionXIIUpgradeStone,
+            MiscItemId.JungleMinionXIIUpgradeStone,
+            MiscItemId.LilyPadMinionXIIUpgradeStone,
+            MiscItemId.OakMinionXIIUpgradeStone,
+            MiscItemId.RevenantMinionXIIUpgradeStone,
+            MiscItemId.SpruceMinionXIIUpgradeStone,
+            MiscItemId.SvenMinionXIIUpgradeStone,
+            MiscItemId.TarantulaMinionXIIUpgradeStone,
+            ConsumableItemId.HephaestusLuckyDip,
+            CosmeticItemId.GiantTeddyBear,
+            CosmeticItemId.HolidayFireplace,
+            CosmeticItemId.Hopscotch,
+            MiscItemId.GiantSealPlushie,
+            MiscItemId.GiantWitchCauldron,
+            MiscItemId.GlaciatedBrains,
+            MiscItemId.GlisteningScale,
+            MiscItemId.GorfTheFish,
+            MiscItemId.GreenhouseBlueprint,
+            MiscItemId.Helianthus,
+            MiscItemId.HephaestusAnvil,
+            MiscItemId.HydraHeart,
+            MiscItemId.InfernoFragment,
+            MiscItemId.InfestedDJSet,
+            MiscItemId.InkSplat,
+            MiscItemId.JacobsParticipationMedal,
+            MiscItemId.Jawbreaker,
+            MiscItemId.MythicGriffinUpgradeStone,
+            MixinItemId.HotspotTonicMixin,
+            CosmeticItemId.LemonadeStand,
+            MinionItemId.JungleMinion12,
+            MinionItemId.LilyPadMinion1,
+            MinionItemId.LilyPadMinion2,
+            MinionItemId.LilyPadMinion10,
+            MinionItemId.LilyPadMinion11,
+            MinionItemId.LilyPadMinion12,
+            MiscItemId.Jelly,
+            MiscItemId.JuicyNozzle,
+            MiscItemId.KuudraTentacle,
+            MiscItemId.LapisLegacyDisc,
+            MiscItemId.LargeAndesiteChunk,
+            MiscItemId.LargeCopperEngine,
+            MiscItemId.LargeHoneyDipper,
+            MiscItemId.LargeIronEngine,
+            MiscItemId.LargePigEar,
+            MiscItemId.LargeSealPlushie,
+            MiscItemId.LargeWitchCauldron,
+            MiscItemId.LazulianBrain,
+            MiscItemId.LeechSucker,
+            CollectionItemId.DiamondLotus,
+            CollectionItemId.GoldLotus,
+            CollectionItemId.Lotus,
+            CollectionItemId.SilverLotus,
+            ConsumableItemId.LiquidTuning,
+            ConsumableItemId.MagmaUrchinBundle,
+            MinionItemId.LilyPadMinion3,
+            MinionItemId.LilyPadMinion4,
+            MinionItemId.LilyPadMinion5,
+            MinionItemId.LilyPadMinion6,
+            MinionItemId.LilyPadMinion7,
+            MinionItemId.LilyPadMinion8,
+            MinionItemId.LilyPadMinion9,
+            MiscItemId.LimeGem,
+            MiscItemId.LittlefootFluff,
+            MiscItemId.LotusWaterOrb,
+            MiscItemId.LushLilyPad,
+            MiscItemId.MantiCore,
+            MiscItemId.MediumAndesiteChunk,
+            KnownPetItem.MagicForPetsInAHurry,
+            ConsumableItemId.MoundOfSeagrass,
+            ConsumableItemId.NothingInABottle,
+            CosmeticItemId.MiniatureGreenhouseSkin,
+            CosmeticItemId.PenguinBed,
+            MinionItemId.OakMinion12,
+            MiscItemId.MediumCopperEngine,
+            MiscItemId.MediumHoneyDipper,
+            MiscItemId.MediumIronEngine,
+            MiscItemId.MediumPigEar,
+            MiscItemId.MediumSealPlushie,
+            MiscItemId.MediumWitchCauldron,
+            MiscItemId.MelonJuice,
+            MiscItemId.MiriaPrize,
+            MiscItemId.MythTheFish,
+            MiscItemId.NatureSpirit,
+            MiscItemId.NeverMeltIce,
+            MiscItemId.Nightswitch,
+            MiscItemId.NotVeryMoldyBread,
+            MiscItemId.OrangeGem,
+            MixinItemId.MelonJuiceMixin,
+            ConsumableItemId.PetSizedCupcake,
+            ConsumableItemId.PoignantCarrotBait,
+            CosmeticItemId.PenguinChair,
+            CosmeticItemId.PenguinCoffeeTable,
+            CosmeticItemId.PenguinDresser,
+            CosmeticItemId.PenguinPlushie,
+            MinionItemId.PufferfishMinion1,
+            MinionItemId.PufferfishMinion2,
+            MinionItemId.PufferfishMinion10,
+            MinionItemId.PufferfishMinion11,
+            MinionItemId.PufferfishMinion12,
+            MiscItemId.PixieDust,
+            MiscItemId.PocketSizedIgloo,
+            MiscItemId.PointyEye,
+            MiscItemId.PottedCactus,
+            MiscItemId.PricklyCreeper,
+            MiscItemId.PricklyKiss,
+            MiscItemId.PrimordialEye,
+            MiscItemId.PrinceCrownJewel,
+            MixinItemId.PigBrainMixin,
+            ConsumableItemId.RefractivePaintPalette,
+            ConsumableItemId.RngJuice,
+            CosmeticItemId.ReadingNook,
+            CosmeticItemId.RockingReindeer,
+            MinionItemId.PufferfishMinion3,
+            MinionItemId.PufferfishMinion4,
+            MinionItemId.PufferfishMinion5,
+            MinionItemId.PufferfishMinion6,
+            MinionItemId.PufferfishMinion7,
+            MinionItemId.PufferfishMinion8,
+            MinionItemId.PufferfishMinion9,
+            MiscItemId.PurpleGem,
+            MiscItemId.QuestCookie,
+            MiscItemId.ReinforcedNetting,
+            MiscItemId.RevenantFragment,
+            MiscItemId.ReverseReforgeStoneCore,
+            MiscItemId.RibbitTheFish,
+            VanillaItemId.RawCopper,
+            VanillaItemId.RawGold,
+            VanillaItemId.RawIron,
+            CollectionItemId.RubyVeilshroom,
+            ConsumableItemId.RosewaterFlask,
+            CosmeticItemId.SalemFireplace,
+            CosmeticItemId.SalemLargeSofa,
+            CosmeticItemId.SalemSmallSofa,
+            MinionItemId.SalmonGenerator1,
+            MinionItemId.SalmonGenerator2,
+            MinionItemId.SalmonGenerator3,
+            MinionItemId.SalmonGenerator4,
+            MinionItemId.SalmonGenerator5,
+            MinionItemId.SalmonGenerator6,
+            MinionItemId.SalmonGenerator7,
+            MinionItemId.SalmonGenerator8,
+            MinionItemId.SalmonGenerator9,
+            MinionItemId.SalmonGenerator10,
+            MinionItemId.SalmonGenerator12,
+            MiscItemId.RottedLeaf,
+            MiscItemId.RoyalJelly,
+            MiscItemId.SaltedSunflowerSeeds,
+            MixinItemId.ScathaInABottle,
+            ConsumableItemId.SkeletonKeychain,
+            CosmeticItemId.SparklingPodium,
+            MiscItemId.ScottsContactBakedInBread,
+            MiscItemId.SeaBrine,
+            MiscItemId.SearedEscargot,
+            MiscItemId.SeveredHand,
+            MiscItemId.ShieldDust,
+            MiscItemId.ShiningCoin,
+            MiscItemId.SlayerPromotion,
+            MiscItemId.SmallAndesiteChunk,
+            MiscItemId.SmallCopperEngine,
+            MiscItemId.SmallHoneyDipper,
+            MiscItemId.SmallIronEngine,
+            MiscItemId.SmallPigEar,
+            MiscItemId.SmallSealPlushie,
+            MiscItemId.SmallWitchCauldron,
+            MiscItemId.SmolderingEmbers,
+            MiscItemId.SoggySkull,
+            MiscItemId.SoothingIncense,
+            MiscItemId.SoulOfTheOmega,
+            CosmeticItemId.Sprinkler,
+            MinionItemId.SpongeGenerator1,
+            MinionItemId.SpongeGenerator2,
+            MinionItemId.SpongeGenerator3,
+            MinionItemId.SpongeGenerator4,
+            MinionItemId.SpongeGenerator5,
+            MinionItemId.SpongeGenerator6,
+            MinionItemId.SpongeGenerator7,
+            MinionItemId.SpongeGenerator8,
+            MinionItemId.SpongeGenerator9,
+            MinionItemId.SpongeGenerator10,
+            MinionItemId.SpongeGenerator12,
+            MinionItemId.SpruceMinion12,
+            MinionItemId.SquidMinion1,
+            MinionItemId.SquidMinion2,
+            MinionItemId.SquidMinion10,
+            MinionItemId.SquidMinion11,
+            MinionItemId.SquidMinion12,
+            MiscItemId.SpellSoot,
+            MiscItemId.SpiderEgg,
+            MinionItemId.SquidMinion3,
+            MinionItemId.SquidMinion4,
+            MinionItemId.SquidMinion5,
+            MinionItemId.SquidMinion6,
+            MinionItemId.SquidMinion7,
+            MinionItemId.SquidMinion8,
+            MinionItemId.SquidMinion9,
+            MinionItemId.SunflowerGenerator1,
+            MinionItemId.SunflowerGenerator2,
+            MinionItemId.SunflowerGenerator3,
+            MinionItemId.SunflowerGenerator4,
+            MinionItemId.SunflowerGenerator5,
+            MinionItemId.SunflowerGenerator6,
+            MinionItemId.SunflowerGenerator7,
+            MinionItemId.SunflowerGenerator8,
+            MinionItemId.SunflowerGenerator10,
+            MinionItemId.SunflowerGenerator11,
+            MiscItemId.StrongWolfCatalyst,
+            MiscItemId.SublimeSilk,
+            MiscItemId.Sundial,
+            MinionItemId.SunflowerGenerator9,
+            MinionItemId.SvenMinion1,
+            MinionItemId.SvenMinion2,
+            MinionItemId.SvenMinion3,
+            MinionItemId.SvenMinion4,
+            MinionItemId.SvenMinion5,
+            MinionItemId.SvenMinion6,
+            MinionItemId.SvenMinion7,
+            MinionItemId.SvenMinion8,
+            MinionItemId.SvenMinion9,
+            MinionItemId.SvenMinion10,
+            MinionItemId.SvenMinion11,
+            MinionItemId.SvenMinion12,
+            MinionItemId.TarantulaMinion12,
+            MiscItemId.SvenFragment,
+            MiscItemId.TarantulaCatalyst,
+            MiscItemId.TarantulaFragment,
+            MiscItemId.SuperJacobSystem,
+            MiscItemId.SuperScorcher,
+            MiscItemId.SuperScrubber,
+            CosmeticItemId.ToyBox,
+            CosmeticItemId.TurtleSandbox,
+            MinionItemId.TropicalFishGenerator1,
+            MinionItemId.TropicalFishGenerator2,
+            MinionItemId.TropicalFishGenerator3,
+            MinionItemId.TropicalFishGenerator4,
+            MinionItemId.TropicalFishGenerator6,
+            MinionItemId.TropicalFishGenerator7,
+            MinionItemId.TropicalFishGenerator8,
+            MinionItemId.TropicalFishGenerator9,
+            MinionItemId.TropicalFishGenerator10,
+            MinionItemId.TropicalFishGenerator11,
+            MinionItemId.TropicalFishGenerator12,
+            MiscItemId.TurboGourd,
+            MiscItemId.UnfinishedBusiness,
+            MiscItemId.UnluckyDoubloon,
+            MiscItemId.TedsContactBakedInBread,
+            MiscItemId.ThornyVines,
+            MiscItemId.TradeToken,
+            MiscItemId.TrunkPolish,
+            ConsumableItemId.VeryMoldyBread,
+            CosmeticItemId.VampireBed,
+            CosmeticItemId.VampireCandelabra,
+            CosmeticItemId.VampireSofa,
+            CosmeticItemId.VampireTable,
+            CosmeticItemId.VampireThrone,
+            CosmeticItemId.WitchsBelongings,
+            MiscItemId.FireflyInTheHoleVinyl,
+            MiscItemId.ImagineDragonfliesVinyl,
+            MiscItemId.PrayForMeVinyl,
+            MiscItemId.VerminPestTrap,
+            MiscItemId.VialOfSpringWater,
+            MiscItemId.VibrantCoral,
+            MiscItemId.VoidOoze,
+            MiscItemId.VoidgloomFragment,
+            MiscItemId.WalkerScute,
+            MiscItemId.WarmedFlakes,
+            MiscItemId.WaterHyacinth,
+            MiscItemId.WaterbourneLice,
+            MiscItemId.WholesaleWheat,
+            MiscItemId.WitherScrollInABottle,
+            MiscItemId.Wriggleworm,
+            MiscItemId.YogiBerry,
+            AccessoryItemId.AccretionRing,
+            AccessoryItemId.AnguishRing,
+            AccessoryItemId.ApplicantStatement,
+            AccessoryItemId.BaitTalisman,
+            ConsumableItemId.BeeSaliva,
+            CosmeticItemId.ApothejerryMinionSkin,
+            CosmeticItemId.BananaMonkeyMinionSkin,
+            ItemSackId.BeginnerForagingSack,
+            MiscItemId.AllInAloe,
+            MiscItemId.AquamasterX,
+            MiscItemId.Ashwreath,
+            DisplayItemId.AxePreview,
+            KnownPetItem.BarrelOfRiches,
+            ToolItemId.ArchaicSpade,
+            WeaponItemId.BasicChickenAxe,
+            WeaponItemId.BasicCowAxe,
+            WeaponItemId.BasicMushroomCowAxe,
+            WeaponItemId.BasicPigAxe,
+            WeaponItemId.BasicRabbitAxe,
+            WeaponItemId.BasicSheepAxe,
+            AccessoryItemId.BioanalysisRing,
+            ArmorItemId.ChallengerBoots,
+            ArmorItemId.ChallengerChestplate,
+            ArmorItemId.ChallengerHelmet,
+            ArmorItemId.ChallengerLeggings,
+            ConsumableItemId.BehemothPotOfHoneycomb,
+            ConsumableItemId.BrainFood,
+            CosmeticItemId.BotanicalGreenhouseSkin,
+            EquipmentItemId.BloodInjector,
+            EquipmentItemId.ChallengerBelt,
+            EquipmentItemId.ChallengerBracelet,
+            EquipmentItemId.ChallengerCloak,
+            EquipmentItemId.ChallengerNecklace,
+            ItemSackId.BeginnerHusbandrySack,
+            MiscItemId.Blastberry,
+            MiscItemId.BrineTonic,
+            MiscItemId.Cheesebite,
+            ReforgeStoneId.BladeOil,
+            ReforgeStoneId.BloomingThorns,
+            ToolItemId.CactusKnife2,
+            AccessoryItemId.CopperRing,
+            ArmorItemId.CopperBoots,
+            ArmorItemId.CopperChestplate,
+            ArmorItemId.CopperHelmet,
+            ArmorItemId.CopperLeggings,
+            ConsumableItemId.CommonBait,
+            KnownPetItem.Contraband,
+            KnownRodPartId.CodSinker,
+            MiscItemId.Chloronite,
+            MiscItemId.Chocoberry,
+            MiscItemId.Choconut,
+            MiscItemId.ChorusFruit,
+            MiscItemId.Cindershade,
+            MiscItemId.Coalroot,
+            ToolItemId.CocoChopper2,
+            ToolItemId.CopperAxe,
+            ToolItemId.CopperHoe,
+            ToolItemId.CopperPickaxe,
+            ToolItemId.CopperSpade,
+            WeaponItemId.CopperSword,
+            AccessoryItemId.CopperTalisman,
+            AccessoryItemId.EmeraldTalisman,
+            AccessoryItemId.EthologistArtifact,
+            AccessoryItemId.ExperienceRing,
+            ArmorItemId.CrownOfAvariceCelebration,
+            CosmeticItemId.CountryGreenhouseSkin,
+            ItemSackId.DiamondTrophyFishingSack,
+            MiscItemId.Creambloom,
+            MiscItemId.CritterCapsule,
+            MiscItemId.CropshotGardenChip,
+            MiscItemId.Devourer,
+            MiscItemId.DoNotEatShroom,
+            MiscItemId.Duskbloom,
+            MiscItemId.Dustgrain,
+            MiscItemId.EvergreenGardenChip,
+            KnownPetItem.EndlessBushel,
+            PowerStoneId.DiamondFlesh,
+            ReforgeStoneId.CrossguardPolish,
+            ReforgeStoneId.DaedalusNotes,
+            KnownRodPartId.EpicHook,
+            AccessoryItemId.FishAffinityArtifact,
+            AccessoryItemId.FishAffinityRelic,
+            AccessoryItemId.FishAffinityRing,
+            AccessoryItemId.FourLeafClover,
+            AccessoryItemId.FreshlyBakedArtifact,
+            AccessoryItemId.FreshlyBakedRelic,
+            AccessoryItemId.FreshlyBakedRing,
+            AccessoryItemId.FreshlyBakedTalisman,
+            ArmorItemId.Froggles,
+            ArmorItemId.FrogglesSilver,
+            ConsumableItemId.FeastBurger,
+            ConsumableItemId.FungalTipJar,
+            CosmeticItemId.FastFoodBarnSkin,
+            CosmeticItemId.FishyPenguinMinionSkin,
+            MiscItemId.FightingBoosterUncommon,
+            MiscItemId.Fleshtrap,
+            MiscItemId.ForagingFortuneBoosterUncommon,
+            MiscItemId.ForagingWisdomBoosterUncommon,
+            KnownAbilityScrollId.FrogsSpiritScroll,
+            ReforgeStoneId.ExtremelyMildAdhesive,
+            AccessoryItemId.GratitudeRing,
+            AccessoryItemId.GratitudeTalisman,
+            CosmeticItemId.GingerbreadVillageBarnSkin,
+            CosmeticItemId.GlacitePalaceGreenhouseSkin,
+            CosmeticItemId.HarvestBarnSkin,
+            CosmeticItemId.HarvestGreenhouseSkin,
+            ItemSackId.GoldTrophyFishingSack,
+            MiscItemId.GiantSlothClaw,
+            MiscItemId.Glasscorn,
+            MiscItemId.Gloomgourd,
+            MiscItemId.GlowingMushroomCavePortal,
+            MiscItemId.GlowingMushroomCaveTravelScroll,
+            MiscItemId.Godseed,
+            KnownPetItem.Grungle,
+            KnownPetItem.GuardianSpiritStone,
+            ReforgeStoneId.GeometricOddity,
+            ReforgeStoneId.GordianKnot,
+            ReforgeStoneId.Hashbrown,
+            ToolItemId.FungiCutter2,
+            ToolItemId.GiganticFishingNet,
+            AccessoryItemId.HasteTalisman,
+            AccessoryItemId.KuudrasKidney,
+            AccessoryItemId.KuudrasLung,
+            ArmorItemId.HighClassArchfiendHelmet,
+            ConsumableItemId.IsopodHusk,
+            CosmeticItemId.HeadlessMinionSkin,
+            CosmeticItemId.IceKnightMinionSkin,
+            CosmeticItemId.JellyGreenhouseSkin,
+            CosmeticItemId.JerryNewYear26,
+            DeployableItemId.LargePocketBlackHole,
+            MiscItemId.HuntingWisdomBoosterCommon,
+            MiscItemId.HuntingWisdomBoosterUncommon,
+            MiscItemId.HydroCanTurbo2000,
+            MiscItemId.HydroCanUltra3000,
+            MiscItemId.HyperchargeGardenChip,
+            KnownPetItem.HephaestusPlushie,
+            KnownPetItem.HephaestusShelmet,
+            KnownPetItem.HephaestusSouvenir,
+            KnownPetItem.HephaestusUrn,
+            ToolItemId.Icebreaker,
+            AccessoryItemId.LumberjackRing,
+            CosmeticItemId.MoonGreenhouseSkin,
+            DeployableItemId.MithrilLantern,
+            ItemSackId.MediumBaitSack,
+            MiscItemId.LargeSlothClaw,
+            MiscItemId.Lonelily,
+            MiscItemId.LotusAtollPortal,
+            MiscItemId.LotusAtollTravelScroll,
+            MiscItemId.LuckBoosterUncommon,
+            MiscItemId.MagicJellybean,
+            MiscItemId.MasterfulCritterCapsule,
+            MiscItemId.MechamindGardenChip,
+            MiscItemId.MediumDolphinCharm,
+            MiscItemId.MediumSlothClaw,
+            KnownPetItem.MiningOffCamera,
+            ReforgeStoneId.LivingAlloy,
+            ReforgeStoneId.Marshroom,
+            ReforgeStoneId.Moonstone,
+            ReforgeStoneId.MorningDew,
+            KnownRodPartId.LotusSinker,
+            AccessoryItemId.PowderOfOne,
+            ArmorItemId.PrimordialBoots,
+            ArmorItemId.PrimordialChestplate,
+            ArmorItemId.PrimordialLeggings,
+            ConsumableItemId.MythicBait,
+            ConsumableItemId.RareBait,
+            CosmeticItemId.OrchardGreenhouseSkin,
+            CosmeticItemId.PolarBearMinionSkin,
+            MiscItemId.Noctilume,
+            MiscItemId.OverdriveGardenChip,
+            MiscItemId.Phantomleaf,
+            MiscItemId.PlantBoyAdvance,
+            MiscItemId.Puffercloud,
+            MiscItemId.TravelScrollToSoulCave,
+            MiscItemId.TravelScrollToSpiritCave,
+            KnownPetItem.RedstoneRepulsor,
+            ReforgeStoneId.OverpricedDrink,
+            ReforgeStoneId.OxidizingSubstance,
+            KnownRodPartId.RareHook,
+            WeaponItemId.PoltergeistPitchfork,
+            AccessoryItemId.SpikedRing,
+            AccessoryItemId.SpikedTalisman,
+            CosmeticItemId.RobotMinionSkin,
+            CosmeticItemId.SafariBarnSkin,
+            EquipmentItemId.SparklingAmulet,
+            MiscItemId.PortalToTheRestlessCave,
+            MiscItemId.PortalToTheSoulCave,
+            MiscItemId.PortalToTheSpiritCave,
+            MiscItemId.Scourroot,
+            MiscItemId.Shadevine,
+            MiscItemId.Shellfruit,
+            MiscItemId.SmallSlothClaw,
+            MiscItemId.Snoozling,
+            MiscItemId.Soggybud,
+            MiscItemId.SowledgeGardenChip,
+            MiscItemId.TravelScrollToRestlessCave,
+            KnownPetItem.RubberSnorkel,
+            KnownPetItem.SnakeEyes,
+            ReforgeStoneId.ShriveledCornea,
+            ReforgeStoneId.Slimerald,
+            ArmorItemId.UpgradedFinalDestinationBoots,
+            ArmorItemId.UpgradedFinalDestinationChestplate,
+            ArmorItemId.UpgradedFinalDestinationHelmet,
+            ArmorItemId.UpgradedFinalDestinationLeggings,
+            ArmorItemId.UpgradedPrimordialBoots,
+            ArmorItemId.UpgradedPrimordialChestplate,
+            ArmorItemId.UpgradedPrimordialHelmet,
+            ArmorItemId.UpgradedPrimordialLeggings,
+            ArmorItemId.UpgradedReaperBoots,
+            ArmorItemId.UpgradedReaperChestplate,
+            ArmorItemId.UpgradedReaperLeggings,
+            ArmorItemId.UpgradedReaperMask,
+            EquipmentItemId.UpgradedAnnihilationCloak,
+            WeaponItemId.UpgradedAtomsplitKatana,
+            WeaponItemId.UpgradedAxeOfTheShredded,
+            WeaponItemId.UpgradedDeathripperDagger,
+            WeaponItemId.UpgradedMosquitoBow,
+            WeaponItemId.UpgradedPoochSword,
+            WeaponItemId.UpgradedPyrochaosDagger,
+            WeaponItemId.UpgradedSting,
+            ArmorItemId.SunflowerHead,
+            ArmorItemId.UpgradedWardenHelmet,
+            ArmorItemId.UpgradedWolfhoundBoots,
+            ArmorItemId.UpgradedWolfhoundChestplate,
+            ArmorItemId.UpgradedWolfhoundHelmet,
+            ArmorItemId.UpgradedWolfhoundLeggings,
+            CosmeticItemId.StationBarnSkin,
+            CosmeticItemId.StationGreenhouseSkin,
+            EquipmentItemId.UpgradedThePrimordial,
+            EquipmentItemId.UpgradedVengefulMonarchGloves,
+            MiscItemId.Startlevine,
+            MiscItemId.StoplightPetal,
+            MiscItemId.SweepBoosterUncommon,
+            MiscItemId.SynthesisGardenChip,
+            PowerStoneId.SunflowerButter,
+            ReforgeStoneId.Sunstone,
+            ToolItemId.StrandedTreecapitator,
+            ToolItemId.TheoreticalHoeSunflower1,
+            WeaponItemId.TarantulaFang,
+            WeaponItemId.UpgradedTerminator,
+            AccessoryItemId.TorrhusTalisman,
+            ConsumableItemId.UncommonBait,
+            CosmeticItemId.ThreeStoneJerriesBarnSkin,
+            CosmeticItemId.TurkeyBarnSkin,
+            MiscItemId.PortalToTheCritterSafariEntrance,
+            MiscItemId.PortalToTheTorrhusCanyon,
+            MiscItemId.PortalToTheTorrhusSprings,
+            MiscItemId.Thornshade,
+            MiscItemId.Thunderling,
+            MiscItemId.Timestalk,
+            MiscItemId.TravelScrollToCritterSafariEntrance,
+            MiscItemId.TravelScrollToTorrhusCanyon,
+            MiscItemId.TravelScrollToTorrhusSprings,
+            MiscItemId.Turtlellini,
+            MiscItemId.TutorialGardenChip,
+            MiscItemId.Veilshroom,
+            KnownRodPartId.UncommonHook,
+            ToolItemId.TheoreticalHoeSunflower2,
+            ToolItemId.TheoreticalHoeWildRose1,
+            ToolItemId.TheoreticalHoeWildRose2,
+            AccessoryItemId.WeatheredPocketLightningRod,
+            ArmorItemId.WolfhoundBoots,
+            ArmorItemId.WolfhoundChestplate,
+            ArmorItemId.WolfhoundHelmet,
+            ArmorItemId.WolfhoundLeggings,
+            CosmeticItemId.YachtBarnSkin,
+            CosmeticItemId.ZombieEyeMinionSkin,
+            EquipmentItemId.VengefulMonarchGloves,
+            MiscItemId.Witherbloom,
+            MiscItemId.Zombud,
+            KnownPetItem.WindingIvy,
+            ReforgeStoneId.WatermensEncyclopedia,
+            WandItemId.WolfRepellent,
+            CosmeticItemId.ThunderBikerBlack,
+            CosmeticItemId.ThunderBikerTeal,
         )
     }
 }

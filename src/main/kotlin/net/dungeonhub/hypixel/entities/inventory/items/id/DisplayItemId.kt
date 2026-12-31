@@ -17,6 +17,7 @@ enum class DisplayItemId(override val apiName: String, override val itemClass: (
     ArcherDungeonAbility2("ARCHER_DUNGEON_ABILITY_2"),
     ArcherDungeonAbility3("ARCHER_DUNGEON_ABILITY_3"),
     ArcherUltimateAbility("ARCHER_ULTIMATE_ABILITY"),
+    AxePreview("AXE_PREVIEW"),
     BossSpiritBow("BOSS_SPIRIT_BOW"),
     CancelParkour("CANCEL_PARKOUR_ITEM"),
     CancelRace("CANCEL_RACE_ITEM"),

@@ -1,6 +1,7 @@
 package net.dungeonhub.hypixel.entities.skyblock
 
 import com.google.gson.JsonObject
+import net.dungeonhub.hypixel.entities.inventory.toLoadoutData
 import net.dungeonhub.hypixel.entities.inventory.toMemberInventoryData
 import net.dungeonhub.hypixel.entities.skyblock.currencies.KnownCurrencyTypes
 import net.dungeonhub.hypixel.entities.skyblock.currencies.KnownCurrencyTypes.Companion.toCurrencyType
@@ -95,6 +96,7 @@ fun JsonObject.loadProfileMembers(): List<SkyblockProfileMember> {
             it.value.asJsonObject.getAsJsonObjectOrNull("accessory_bag_storage")?.toAccessoryBagStorage(),
             it.value.asJsonObject.getAsJsonObjectOrNull("fairy_soul")?.toFairySoulData(),
             it.value.asJsonObject.getAsJsonObjectOrNull("inventory")?.toMemberInventoryData(),
+            it.value.asJsonObject.getAsJsonObjectOrNull("loadout")?.toLoadoutData(),
             it.value.asJsonObject.getAsJsonObjectOrNull("pets_data")?.toPetsData(),
             it.value.asJsonObject.getAsJsonObjectOrNull("rift")?.toRiftData()
         )

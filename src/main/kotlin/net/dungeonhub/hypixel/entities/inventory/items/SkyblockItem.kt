@@ -34,6 +34,9 @@ open class SkyblockItem(raw: NBTCompound) : ItemStack(raw), SkyblockItemFactory 
     val soulbound: Boolean
         get() = extraAttributes.getByte("soulbound", 0) == 1.toByte()
 
+    val shownToCoral: Boolean
+        get() = extraAttributes.getByte("shown_to_coral", 0) == 1.toByte()
+
     val isRiftTransferred: Boolean
         get() = extraAttributes.getInt("rift_transferred", 0) > 0
 

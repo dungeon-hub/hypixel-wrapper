@@ -1,6 +1,7 @@
 package net.dungeonhub.hypixel.entities.skyblock
 
 import net.dungeonhub.hypixel.entities.inventory.InventoryContent
+import net.dungeonhub.hypixel.entities.inventory.Loadout
 import net.dungeonhub.hypixel.entities.inventory.MemberInventory
 import net.dungeonhub.hypixel.entities.skyblock.currencies.CurrencyType
 import net.dungeonhub.hypixel.entities.skyblock.currencies.EssenceType
@@ -28,6 +29,7 @@ class CurrentMember(
     val accessoryBag: AccessoryBagStorage?,
     val fairySoulData: FairySoulData?,
     val inventory: MemberInventory?,
+    val loadout: Loadout?,
     val petsData: MemberPetsData?,
     val riftData: RiftData?
 ) : SkyblockProfileMember(uuid, "current", profile, leveling, playerData, playerStats, slayer) {
@@ -38,5 +40,5 @@ class CurrentMember(
         get() = currencies.entries.firstOrNull { it.key == KnownCurrencyTypes.Motes }?.value
 
     val allItems: List<InventoryContent>
-        get() = listOfNotNull(inventory?.allItems, riftData?.inventory?.allItems).flatten()
+        get() = listOfNotNull(inventory?.allItems, riftData?.inventory?.allItems, loadout?.allItems).flatten()
 }
