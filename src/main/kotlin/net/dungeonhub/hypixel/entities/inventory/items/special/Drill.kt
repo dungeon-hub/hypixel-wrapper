@@ -17,20 +17,30 @@ open class Drill(raw: NBTCompound) : MiningTool(raw), PowderCoatableItem {
      * @see DrillPartId
      */
     val upgradeModule: SkyblockItemId?
-        get() = (extraAttributes.getString("drill_part_upgrade_module") ?: extraAttributes.getString("upgrade_module"))
-            ?.let { KnownSkyblockItemId.fromApiName(it.uppercase()) }
+        get() = resolveDrillPart("drill_part_upgrade_module", "upgrade_module")
 
     /**
      * @see DrillPartId
      */
     val engine: SkyblockItemId?
-        get() = (extraAttributes.getString("drill_part_engine") ?: extraAttributes.getString("engine"))
-            ?.let { KnownSkyblockItemId.fromApiName(it.uppercase()) }
+        get() = resolveDrillPart("drill_part_engine", "engine")
 
     /**
      * @see DrillPartId
      */
     val fuelTank: SkyblockItemId?
-        get() = (extraAttributes.getString("drill_part_fuel_tank") ?: extraAttributes.getString("fuel_tank"))
-            ?.let { KnownSkyblockItemId.fromApiName(it.uppercase()) }
+        get() = resolveDrillPart("drill_part_fuel_tank", "fuel_tank")
+
+    private fun resolveDrillPart(primaryKey: String, fallbackKey: String): SkyblockItemId? {
+        val id = readDrillPartId(primaryKey) ?: readDrillPartId(fallbackKey)
+        return id?.let { KnownSkyblockItemId.fromApiName(it.uppercase()) }
+    }
+
+    private fun readDrillPartId(key: String): String? {
+        return when (val value = extraAttributes[key]) {
+            is NBTCompound -> value.getString("id")
+            is String -> value
+            else -> null
+        }
+    }
 }

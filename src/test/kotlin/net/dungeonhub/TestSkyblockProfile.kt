@@ -1,6 +1,8 @@
 package net.dungeonhub
 
 import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import me.nullicorn.nedit.type.NBTCompound
 import net.dungeonhub.hypixel.client.CacheApiClient
 import net.dungeonhub.hypixel.client.RestApiClient
 import net.dungeonhub.hypixel.client.responses.Unavailable
@@ -210,14 +212,32 @@ class TestSkyblockProfile {
         assertEquals(50, defaultCap.calculateLevel(KnownSkill.Foraging, Double.MAX_VALUE))
         assertEquals(50.0, defaultCap.skillAverage)
 
-        val increasedCap = MemberPlayerData(
-            experience,
-            null,
-            null,
-            mutableMapOf(AdditionalSkillData.ForagingExtraLevelCap to 2.0)
-        )
-        assertEquals(52, increasedCap.calculateLevel(KnownSkill.Foraging, Double.MAX_VALUE))
-        assertEquals(52.0, increasedCap.skillAverage)
+        val member = GsonProvider.gson.fromJson(
+            """
+                {
+                  "39642ffca7fb4d24a1d4916f4cad1d98": {
+                    "profile": {},
+                    "player_data": {
+                      "experience": {
+                        "SKILL_FORAGING": 1000000000,
+                        "SKILL_FORAGING_extra_level_cap": 2
+                      }
+                    }
+                  }
+                }
+            """.trimIndent(),
+            JsonObject::class.java
+        ).loadProfileMembers().single() as CurrentMember
+        val playerData = member.playerData
+        val parsedExperience = playerData.experience!!
+
+        assertEquals(2.0, playerData.additionalExperience?.get(AdditionalSkillData.ForagingExtraLevelCap))
+        assertFalse(parsedExperience.containsKey(AdditionalSkillData.ForagingExtraLevelCap))
+
+        val foragingExperience = parsedExperience.getValue(KnownSkill.Foraging)
+        assertEquals(1_000_000_000.0, foragingExperience)
+        assertEquals(52, playerData.calculateLevel(KnownSkill.Foraging, foragingExperience))
+        assertEquals(52.0, playerData.skillAverage)
 
         val excessiveCap = MemberPlayerData(
             experience,
@@ -358,6 +378,23 @@ class TestSkyblockProfile {
     }
 
     fun checkItems(items: List<ItemStack>) {
+        fun checkDrillPart(item: Drill, primaryKey: String, fallbackKey: String, actual: SkyblockItemId?) {
+            val expectedId = listOf(primaryKey, fallbackKey).firstNotNullOfOrNull { key ->
+                when (val value = item.extraAttributes[key]) {
+                    is NBTCompound -> value.getString("id")
+                    is String -> value
+                    else -> null
+                }
+            }
+
+            if (expectedId == null) {
+                assertNull(actual)
+            } else {
+                assertEquals(expectedId.uppercase(), actual?.apiName)
+                assertIs<DrillPartId>(actual)
+            }
+        }
+
         for (item in items) {
             assertNotNull(item.tag)
             assertNotNull(item.name)
@@ -494,17 +531,9 @@ class TestSkyblockProfile {
                 }
 
                 if (item is Drill) {
-                    assertDoesNotThrow { item.upgradeModule }
-                    assertIsNot<UnknownSkyblockItemId>(item.upgradeModule)
-                    if (item.upgradeModule != null) assertIs<DrillPartId>(item.upgradeModule)
-
-                    assertDoesNotThrow { item.engine }
-                    assertIsNot<UnknownSkyblockItemId>(item.engine)
-                    if (item.engine != null) assertIs<DrillPartId>(item.engine)
-
-                    assertDoesNotThrow { item.fuelTank }
-                    assertIsNot<UnknownSkyblockItemId>(item.fuelTank)
-                    if (item.fuelTank != null) assertIs<DrillPartId>(item.fuelTank)
+                    checkDrillPart(item, "drill_part_upgrade_module", "upgrade_module", item.upgradeModule)
+                    checkDrillPart(item, "drill_part_engine", "engine", item.engine)
+                    checkDrillPart(item, "drill_part_fuel_tank", "fuel_tank", item.fuelTank)
                 }
 
                 if (item is Sprayonator) {
