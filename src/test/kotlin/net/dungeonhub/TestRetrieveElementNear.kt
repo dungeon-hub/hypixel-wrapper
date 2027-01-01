@@ -85,6 +85,14 @@ class TestRetrieveElementNear {
         assertEquals("fallback", cache.retrieveElementNear("key", boundary, tolerance)?.value)
     }
 
+    @Test
+    fun testExtremeInstantReturnsNullInsteadOfThrowing() {
+        val cache = FakeCache(mapOf("key" to listOf(elementAt("value", boundary))))
+
+        assertNull(cache.retrieveElementNear("key", Instant.MAX, tolerance))
+        assertNull(cache.retrieveElementNear("key", Instant.MIN, tolerance))
+    }
+
     private fun elementAt(value: String, timeAdded: Instant) = CacheElement(timeAdded, value)
 
     private open class FakeCache<T, K>(elements: Map<K, List<CacheElement<T>>>) : Cache<T, K> {

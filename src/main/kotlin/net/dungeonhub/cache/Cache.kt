@@ -36,14 +36,17 @@ interface Cache<T, K> {
  */
 @Suppress("UNCHECKED_CAST")
 fun <T, K> Cache<T, K>.retrieveElementNear(key: K, instant: Instant, tolerance: Duration): CacheElement<T>? {
+    val before = runCatching { instant.plus(tolerance) }.getOrNull() ?: return null
+    val after = runCatching { instant.minus(tolerance) }.getOrNull() ?: return null
+
     val element = (this as? HistoricalCache<T, K>)?.retrieveElementAt(
         key,
-        before = instant.plus(tolerance),
-        after = instant.minus(tolerance)
+        before = before,
+        after = after
     ) ?: retrieveElement(key)
 
     return element?.takeIf {
-        !it.timeAdded.isBefore(instant.minus(tolerance)) && !it.timeAdded.isAfter(instant.plus(tolerance))
+        !it.timeAdded.isBefore(after) && !it.timeAdded.isAfter(before)
     }
 }
 
